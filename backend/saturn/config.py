@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -15,6 +16,15 @@ class Settings(BaseSettings):
     model_dir: Path = ROOT / "var" / "models"
     user_agent: str = "review-analytics/0.2 (automated; honours robots.txt)"
     max_reviews_per_run: int = 5000
+
+    @field_validator("author_hash_key")
+    @classmethod
+    def _secret(cls, value: str) -> str:
+        if value in ("", "change-me"):
+            raise ValueError(
+                "Set AUTHOR_HASH_KEY to a long random value. With a known key, reviewers can be named."
+            )
+        return value
 
     @property
     def libpq_url(self) -> str:

@@ -45,6 +45,8 @@ class Subject(Base):
     name: Mapped[str] = mapped_column(Text)
     url: Mapped[str | None] = mapped_column(Text)
     image_url: Mapped[str | None] = mapped_column(Text)
+    # "reviews", or "complaints" when the source only records problems.
+    kind: Mapped[str] = mapped_column(String(16), default="reviews", server_default="reviews")
     # Totals the platform itself publishes, kept to compare with our sample.
     platform_totals: Mapped[dict] = mapped_column(default=dict)
     # Product-level trust findings: surges, clusters, what could not be checked.
@@ -67,6 +69,9 @@ class Run(Base):
     done: Mapped[int] = mapped_column(default=0)
     total: Mapped[int] = mapped_column(default=0)
     error: Mapped[str | None] = mapped_column(Text)
+    note: Mapped[str | None] = mapped_column(Text)
+    # Every review from this moment until the run started was collected.
+    covered_from: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=now)
     updated_at: Mapped[datetime] = mapped_column(default=now, onupdate=now)
     finished_at: Mapped[datetime | None]

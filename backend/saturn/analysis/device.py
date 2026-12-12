@@ -1,8 +1,12 @@
 from functools import lru_cache
+from threading import RLock
 
 import torch
 
 from saturn.config import settings
+
+# Two queues run in one worker process, and a 4 GB card cannot hold two batches at once.
+model_lock = RLock()
 
 
 @lru_cache

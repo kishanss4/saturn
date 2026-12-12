@@ -7,6 +7,7 @@ from saturn.trust import copies, reviewer, score, text, timing
 from saturn.trust.signals import COPIED, MACHINE, REVIEWER, TEXT, Item, Signal
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
+MONTH = [(START, START + timedelta(days=30))]
 PITCH = "This product completely changed my daily routine and I would recommend it to everyone I know"
 
 
@@ -89,22 +90,23 @@ def test_review_bomb_is_found_and_named():
     items = steady(30, 5, 0.9)
     bomb = START + timedelta(days=20)
     items += [Item(90_000 + n, "x", rating=0.0, written_at=bomb) for n in range(60)]
-    surges, signals = timing.find(items)
+    surges, signals = timing.find(items, MONTH)
     assert [(s.day, s.direction) for s in surges] == [(bomb.date(), "negative")]
-    assert all(i.rating == 0.0 for i in items if i.id in signals)
+    flagged = [i for i in items if i.id in signals]
+    assert len(flagged) >= 60 and all(i.rating == 0.0 for i in flagged)
 
 
 def test_busy_day_with_the_usual_mix_accuses_nobody():
     items = steady(30, 5, 0.9)
     busy = START + timedelta(days=20)
     items += [Item(90_000 + n, "x", rating=float(n % 10 != 0), written_at=busy) for n in range(60)]
-    surges, signals = timing.find(items)
+    surges, signals = timing.find(items, MONTH)
     assert [s.direction for s in surges] == ["mixed"]
     assert signals == {}
 
 
 def test_steady_reviews_have_no_surge():
-    assert timing.find(steady(30, 8, 0.8)) == ([], {})
+    assert timing.find(steady(30, 40, 0.8), MONTH) == ([], {})
 
 
 def signal(family: str, weight: float) -> Signal:

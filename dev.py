@@ -83,7 +83,9 @@ def create_database(name: str) -> None:
     exists = run(*base, f"SELECT 1 FROM pg_database WHERE datname = '{name}'", env=login,
                  capture_output=True, text=True)
     if not exists.stdout.strip():
-        run(*base, f"CREATE DATABASE {name}", env=login, stdout=subprocess.DEVNULL)
+        # A plain C locale would make search case-sensitive for every alphabet but the Latin one.
+        run(*base, f"CREATE DATABASE {name} TEMPLATE template0 LOCALE_PROVIDER builtin "
+            "BUILTIN_LOCALE 'C.UTF-8'", env=login, stdout=subprocess.DEVNULL)
 
 
 def up() -> None:

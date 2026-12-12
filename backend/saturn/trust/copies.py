@@ -11,8 +11,10 @@ from saturn.trust.signals import COPIED, Item, Signal
 
 MIN_WORDS = 8  # "great game, would recommend" is said independently by thousands
 MIN_CHARS = 40
+LONG_WORDS, LONG_CHARS = 20, 100  # shorter shared text needs a second kind of evidence
 SIMILARITY = 0.85
 BLOCK = 1000
+BOXES = "☐☑☒✅❎⬜🔲🔳"  # ticked-box templates: the same form, different answers
 
 
 @dataclass
@@ -29,7 +31,7 @@ class Cluster:
 
 def find(items: list[Item]) -> tuple[list[Cluster], dict[int, tuple[int, Signal]]]:
     """Clusters, and for each member review its cluster number and signal."""
-    pool = [i for i in items if len(i.text) >= MIN_CHARS and _long_enough(i.text)]
+    pool = [i for i in items if _comparable(i.text)]
     if len(pool) < 2:
         return [], {}
     matrix = TfidfVectorizer(
@@ -62,7 +64,8 @@ def find(items: list[Item]) -> tuple[list[Cluster], dict[int, tuple[int, Signal]
         hours = (times[-1] - times[0]).total_seconds() / 3600 if len(times) > 1 else None
         cluster = Cluster(len(clusters) + 1, [m.id for m in members], authors, hours, members[0].text[:300])
         clusters.append(cluster)
-        weight = 0.45 if authors == 2 else 0.6 if authors < 5 else 0.75
+        distinctive = all(_at_least(m.text, LONG_WORDS, LONG_CHARS) for m in members)
+        weight = 0.45 if authors == 2 or not distinctive else 0.6 if authors < 5 else 0.75
         signal = Signal(
             "copied_text",
             COPIED,
@@ -73,7 +76,11 @@ def find(items: list[Item]) -> tuple[list[Cluster], dict[int, tuple[int, Signal]
     return clusters, signals
 
 
-def _long_enough(text: str) -> bool:
+def _comparable(text: str) -> bool:
+    return _at_least(text, MIN_WORDS, MIN_CHARS) and sum(c in BOXES for c in text) < 3
+
+
+def _at_least(text: str, words: int, chars: int) -> bool:
     # Chinese, Japanese and Thai do not put spaces between words.
-    spaceless = sum(ord(c) > 0x2E7F or 0x0E00 <= ord(c) <= 0x0E7F for c in text)
-    return len(text.split()) >= MIN_WORDS or spaceless >= MIN_CHARS
+    spaceless = sum(0x2E7F < ord(c) < 0x1F000 or 0x0E00 <= ord(c) <= 0x0E7F for c in text)
+    return len(text) >= chars and (len(text.split()) >= words or spaceless >= chars)

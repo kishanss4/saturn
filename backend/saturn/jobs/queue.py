@@ -1,10 +1,10 @@
 """Background jobs, queued in PostgreSQL."""
 
 import logging
-from datetime import timedelta
 
 import procrastinate
-from sqlalchemy import update
+from procrastinate.jobs import Status
+from sqlalchemy import text
 
 from saturn.config import settings
 from saturn.db.models import Run, TextCheck, now
@@ -12,6 +12,7 @@ from saturn.db.session import open_session
 from saturn.scraping.fetcher import SourceError
 
 log = logging.getLogger(__name__)
+MAX_ATTEMPTS = 3
 
 app = procrastinate.App(connector=procrastinate.PsycopgConnector(conninfo=settings().libpq_url))
 
@@ -22,7 +23,8 @@ def run_analysis(run_id: int) -> None:
 
     with open_session() as session:
         run = session.get(Run, run_id)
-        if run is None or run.status != "queued":
+        # "running" here means a worker died half-way. Every stage can be repeated.
+        if run is None or run.status not in ("queued", "running"):
             return
         try:
             execute(session, run)
@@ -57,12 +59,35 @@ def run_text_check(check_id: int) -> None:
 
 @app.periodic(cron="* * * * *")
 @app.task(queue="checks", pass_context=False)
-def fail_abandoned_runs(timestamp: int) -> None:
-    """A worker that is killed cannot report its own failure."""
+async def recover(timestamp: int) -> None:
+    """Pick up jobs whose worker died, since a killed worker cannot report it."""
+    for job in await app.job_manager.get_stalled_jobs():
+        if job.attempts + 1 < MAX_ATTEMPTS:
+            log.warning("Job %s lost its worker. Trying again.", job.id)
+            await app.job_manager.retry_job(job)
+        else:
+            await app.job_manager.finish_job(job, Status.FAILED, delete_job=False)
+    close_orphans()
+
+
+CLOSE_RUNS = """
+    UPDATE runs SET status = 'failed', finished_at = now(),
+        error = 'The worker stopped before finishing. Start it again.'
+    WHERE status IN ('queued', 'running') AND NOT EXISTS (
+        SELECT FROM procrastinate_jobs job
+        WHERE job.status IN ('todo', 'doing') AND (job.args ->> 'run_id')::bigint = runs.id
+    )"""
+CLOSE_CHECKS = """
+    UPDATE text_checks SET error = 'The worker stopped before finishing. Try again.'
+    WHERE result IS NULL AND error IS NULL AND NOT EXISTS (
+        SELECT FROM procrastinate_jobs job
+        WHERE job.status IN ('todo', 'doing') AND (job.args ->> 'check_id')::bigint = text_checks.id
+    )"""
+
+
+def close_orphans() -> None:
+    """End runs and checks that no waiting or working job will ever finish."""
     with open_session() as session:
-        session.execute(
-            update(Run)
-            .where(Run.status == "running", Run.updated_at < now() - timedelta(minutes=15))
-            .values(status="failed", error="The worker stopped before finishing.", finished_at=now())
-        )
+        session.execute(text(CLOSE_RUNS))
+        session.execute(text(CLOSE_CHECKS))
         session.commit()

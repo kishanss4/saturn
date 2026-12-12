@@ -13,27 +13,25 @@ POSITIVE = case((Review.rating >= 0.5, 1.0), else_=0.0)
 
 def build(session: Session, subject: Subject) -> dict:
     mine = Review.subject_id == subject.id
-    total, first, last, share, score = session.execute(
-        select(
-            func.count(Review.id),
-            func.min(Review.written_at),
-            func.max(Review.written_at),
-            func.avg(POSITIVE).filter(Review.rating.is_not(None)),
-            func.avg(Sentiment.score),
-        )
-        .outerjoin(Sentiment)
-        .where(mine)
+    total, first, last = session.execute(
+        select(func.count(Review.id), func.min(Review.written_at), func.max(Review.written_at)).where(mine)
     ).one()
-    kept, kept_share, kept_score = session.execute(
-        select(
-            func.count(Review.id),
-            func.avg(POSITIVE).filter(Review.rating.is_not(None)),
-            func.avg(Sentiment.score),
-        )
-        .join(Trust)
-        .outerjoin(Sentiment, Sentiment.review_id == Review.id)
-        .where(mine, Trust.tier != STRONG)
-    ).one()
+
+    def scores(*conditions) -> dict:
+        # Only assessed reviews count, so both scores describe the same set.
+        count, share, score = session.execute(
+            select(
+                func.count(Review.id),
+                func.avg(POSITIVE).filter(Review.rating.is_not(None)),
+                func.avg(Sentiment.score),
+            )
+            .join(Trust)
+            .outerjoin(Sentiment, Sentiment.review_id == Review.id)
+            .where(mine, *conditions)
+        ).one()
+        return {"total": count, "positive_share": share, "mean_sentiment": score}
+
+    assessed = scores()
 
     def count_by(column, table):
         query = select(column, func.count()).select_from(Review).join(table).where(mine).group_by(column)
@@ -43,9 +41,10 @@ def build(session: Session, subject: Subject) -> dict:
         "total": total,
         "first": first,
         "last": last,
-        "positive_share": share,
-        "mean_sentiment": score,
-        "trusted": {"total": kept, "positive_share": kept_share, "mean_sentiment": kept_score},
+        "waiting": total - assessed["total"],
+        "positive_share": assessed["positive_share"],
+        "mean_sentiment": assessed["mean_sentiment"],
+        "trusted": scores(Trust.tier != STRONG),
         "sentiment": count_by(Sentiment.label, Sentiment),
         "tiers": count_by(Trust.tier, Trust),
         "languages": [

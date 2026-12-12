@@ -39,7 +39,13 @@ def worker() -> None:
 
     async def work():
         async with app.open_async():
-            await app.run_worker_async(install_signal_handlers=False, concurrency=1)
+            # Separate lanes, so checking a pasted text does not wait for a long analysis.
+            await asyncio.gather(
+                *(
+                    app.run_worker_async(queues=[queue], install_signal_handlers=False, concurrency=1)
+                    for queue in ("analysis", "checks")
+                )
+            )
 
     try:
         _run(work())

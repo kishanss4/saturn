@@ -1,6 +1,7 @@
 """HTTP client with per-host pacing and retries."""
 
 import time
+from threading import Lock
 from urllib.parse import urlsplit
 
 import httpx
@@ -8,6 +9,11 @@ import httpx
 from saturn.config import settings
 
 RETRY_STATUS = {429, 500, 502, 503, 504}
+
+
+# Shared by every Fetcher in the process, so parallel requests still keep their distance.
+_next_turn: dict[str, float] = {}
+_turns = Lock()
 
 
 class SourceError(Exception):
@@ -22,7 +28,6 @@ class Fetcher:
         self._min_interval = min_interval
         self._attempts = attempts
         self._sleep = sleep
-        self._last: dict[str, float] = {}
 
     def __enter__(self):
         return self
@@ -52,10 +57,12 @@ class Fetcher:
         raise SourceError(f"{host} did not answer after {self._attempts} tries ({reason}).")
 
     def _pace(self, host: str) -> None:
-        elapsed = time.monotonic() - self._last.get(host, float("-inf"))
-        if elapsed < self._min_interval:
-            self._sleep(self._min_interval - elapsed)
-        self._last[host] = time.monotonic()
+        with _turns:
+            now = time.monotonic()
+            turn = max(now, _next_turn.get(host, now))
+            _next_turn[host] = turn + self._min_interval
+        if turn > now:
+            self._sleep(turn - now)
 
 
 def _retry_after(response: httpx.Response) -> float:

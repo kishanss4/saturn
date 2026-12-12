@@ -5,14 +5,19 @@ from collections import Counter
 
 from saturn.trust.signals import RATING, TEXT, Item, Signal
 
-LINK = re.compile(r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|shop|store|xyz|gg|ru|io)/\S+", re.I)
+LINK = re.compile(
+    r"(?:https?://|www\.)\S+|\b[\w-]+\.(?:com|net|org|shop|store|xyz|gg|ru|io)\b(?:/\S*)?", re.I
+)
+# A bare mention ("support promised to contact me") is not an invitation.
 CONTACT = re.compile(
-    r"\b(?:whats\s?app|telegram|t\.me|dm me|contact me|add me on|my discord)\b|[\w.+-]+@[\w-]+\.\w{2,}",
+    r"\b(?:whats\s?app|telegram|discord|skype|wechat)\b\W{0,3}(?:me\b|@\w|\+?\d[\d\s().-]{6,})"
+    r"|\bt\.me/\w|(?:^|[.!?,]\s*|\b(?:please|just|or|and)\s+)(?:dm|contact|message|text) me\b"
+    r"|\badd me on\b|\bjoin (?:my|our) (?:discord|telegram|channel)\b|[\w.+-]+@[\w-]+\.\w{2,}",
     re.I,
 )
 PROMO = re.compile(
     r"\b(?:promo|discount|referral|coupon|invite)\s+(?:code|link)\b|\buse (?:my )?code\b"
-    r"|\bfree (?:skins?|gift ?cards?|v-?bucks|robux|keys?)\b"
+    r"|\b(?:get|claim|win|want|grab)\b.{0,15}\bfree (?:skins?|gift ?cards?|v-?bucks|robux|keys?)\b"
     r"|\bcheck (?:out )?my (?:profile|channel|shop|site)\b",
     re.I,
 )

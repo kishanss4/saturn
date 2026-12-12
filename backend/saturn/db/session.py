@@ -9,7 +9,9 @@ from saturn.config import settings
 
 @lru_cache
 def engine() -> Engine:
-    return create_engine(settings().database_url, pool_pre_ping=True)
+    return create_engine(
+        settings().database_url, pool_pre_ping=True, connect_args={"options": "-c timezone=utc"}
+    )
 
 
 def open_session() -> Session:

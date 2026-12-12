@@ -1,14 +1,16 @@
 """Collect a product's reviews, then analyse them."""
 
 import gzip
+from dataclasses import asdict
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from saturn.analysis import sentiment
 from saturn.db.models import RawPage, Review, Run, Sentiment, Trust, now
 from saturn.scraping.fetcher import Fetcher, SourceError
+from saturn.sources.base import RawReview
 from saturn.sources.registry import SOURCES
 from saturn.trust import ai_text, engine
 from saturn.trust.signals import Item
@@ -27,43 +29,47 @@ def execute(session: Session, run: Run) -> None:
 
 def collect(session: Session, run: Run) -> None:
     subject = run.subject
+    source = SOURCES[subject.source]
     with Fetcher() as fetcher:
-        for page in SOURCES[subject.source].pages(fetcher, subject.external_id, run.requested):
+        for page in source.pages(fetcher, subject.external_id, run.requested):
             session.add(RawPage(run_id=run.id, url=page.url, body_gz=gzip.compress(page.raw.encode())))
             if page.totals:
                 subject.platform_totals = page.totals
             run.fetched += len(page.reviews)
             run.added += save(session, subject.id, page.reviews)
+            run.note = page.note or run.note
+            dates = [r.written_at for r in page.reviews if r.written_at]
+            if source.continuous and dates:
+                run.covered_from = min([*dates, run.covered_from] if run.covered_from else dates)
             _progress(session, run, run.fetched)
     if not run.fetched:
-        raise SourceError(f"{SOURCES[subject.source].label} returned no reviews for this product.")
+        raise SourceError(f"{source.label} returned no reviews for this product.")
 
 
-def save(session: Session, subject_id: int, reviews: list) -> int:
-    rows = [
-        {
-            "subject_id": subject_id,
-            **{
-                name: getattr(review, name)
-                for name in (
-                    "external_id",
-                    "author_hash",
-                    "rating",
-                    "title",
-                    "body",
-                    "language",
-                    "written_at",
-                    "meta",
-                )
-            },
-        }
-        for review in reviews
-        if review.body
-    ]
+def save(session: Session, subject_id: int, reviews: list[RawReview]) -> int:
+    """Add new reviews and update edited ones. Returns how many are new."""
+    rows = {r.external_id: {"subject_id": subject_id, **asdict(r)} for r in reviews if r.body}
     if not rows:
         return 0
-    statement = insert(Review).values(rows).on_conflict_do_nothing().returning(Review.id)
-    return len(session.scalars(statement).all())
+    stored = session.execute(
+        select(Review.external_id, Review.id, Review.body).where(
+            Review.subject_id == subject_id, Review.external_id.in_(rows)
+        )
+    ).all()
+    rewritten = [key for external_id, key, body in stored if body != rows[external_id]["body"]]
+    for table in (Sentiment, Trust):
+        session.execute(delete(table).where(table.review_id.in_(rewritten)))
+
+    statement = insert(Review).values(list(rows.values()))
+    fields = {name: statement.excluded[name] for name in ("rating", "title", "body", "language", "meta")}
+    session.execute(
+        statement.on_conflict_do_update(
+            index_elements=["subject_id", "external_id"],
+            set_=fields,
+            where=or_(*(getattr(Review, name).is_distinct_from(new) for name, new in fields.items())),
+        )
+    )
+    return len(rows) - len(stored)
 
 
 def analyse(session: Session, run: Run) -> None:
@@ -125,7 +131,12 @@ def assess_trust(session: Session, run: Run) -> None:
             select(Review.id, Review.author_hash, Review.written_at).where(Review.author_hash.in_(authors))
         )
     ]
-    report = engine.assess(items, history, known)
+    covered = session.execute(
+        select(Run.covered_from, Run.created_at).where(
+            Run.subject_id == subject.id, Run.covered_from.is_not(None)
+        )
+    ).all()
+    report = engine.assess(items, history, known, [tuple(period) for period in covered])
     session.execute(
         delete(Trust).where(Trust.review_id.in_(select(Review.id).where(Review.subject_id == subject.id)))
     )

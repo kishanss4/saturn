@@ -6,7 +6,7 @@ import numpy as np
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
-from saturn.analysis.device import device, dtype
+from saturn.analysis.device import device, dtype, model_lock
 from saturn.config import settings
 
 WINDOW = 256
@@ -51,7 +51,7 @@ class Classifier:
             batch = self.tokenizer.pad({"input_ids": [windows[i] for i in chosen]}, return_tensors="pt").to(
                 device()
             )
-            with torch.inference_mode():
+            with model_lock, torch.inference_mode():
                 logits = self.model(**batch).logits.float()
             for i, row in zip(chosen, logits.softmax(-1).cpu().numpy(), strict=True):
                 totals[owners[i]] += row * len(windows[i])

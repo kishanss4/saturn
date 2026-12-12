@@ -26,11 +26,16 @@ def assess(
     items: list[Item],
     history: list[Item] | None = None,
     ai_scores: dict[int, float | None] | None = None,
+    covered: list[timing.Period] | None = None,
 ) -> Report:
-    """`history` holds the same reviewers' reviews, on this product and others."""
+    """Judge every review of one product.
+
+    `history` holds the same reviewers' reviews, on this product and others.
+    `covered` holds the periods collected in full, for spotting unusual days.
+    """
     ai_scores = ai_scores or {}
     clusters, copied = copies.find(items)
-    surges, surged = timing.find(items)
+    surges, surged = timing.find(items, covered or [])
     rapid = reviewer.rapid_posting(history or items)
 
     verdicts = {}

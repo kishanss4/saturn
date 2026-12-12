@@ -97,3 +97,45 @@ def test_fetcher_does_not_retry_a_refusal():
     with Fetcher(min_interval=0) as fetcher, pytest.raises(SourceError, match="refused"):
         fetcher.get("https://x.test/")
     assert route.call_count == 1
+
+
+TOTALS = {"total_reviews": 4, "total_positive": 3, "total_negative": 1}
+
+
+def with_totals(payload: dict) -> dict:
+    payload["response"]["query_summary"] |= TOTALS
+    return payload
+
+
+def collect(replies: list[dict]) -> tuple[list[str], str | None]:
+    with respx.mock:
+        respx.get(REVIEWS).mock(side_effect=[httpx.Response(200, json=r) for r in replies])
+        with Fetcher(min_interval=0) as fetcher:
+            pages = list(Steam(sleep=lambda _: None).pages(fetcher, "620", 100))
+    return [r.external_id for p in pages for r in p.reviews], pages[-1].note
+
+
+def test_an_empty_page_is_tried_again():
+    first, empty, rest = with_totals(reply(["1", "2"], "a")), reply([], "a"), reply(["3", "4"], "b")
+    assert collect([first, empty, rest, reply([], "b")]) == (["1", "2", "3", "4"], None)
+
+
+def test_stopping_early_is_said_out_loud():
+    first = with_totals(reply(["1", "2"], "a"))
+    assert collect([first, *[reply([], "a")] * 4]) == (["1", "2"], "Steam stopped after 2 of 4 reviews.")
+
+
+def test_reviews_promised_but_never_sent_is_an_error():
+    with pytest.raises(SourceError, match="did not send any"):
+        collect([with_totals(reply([], "a"))] * 4)
+
+
+def test_ids_and_unstorable_characters_inside_the_text_are_removed():
+    payload = reply(["1"])
+    payload["response"]["reviews"][0]["review"] = (
+        "add steamcommunity.com/profiles/76561190000000002 \x00\ud800 ok"
+    )
+    page = parse(payload, "u")
+    assert "7656119" not in page.raw + page.reviews[0].body
+    (page.raw + page.reviews[0].body).encode()
+    assert "\x00" not in page.reviews[0].body

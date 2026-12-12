@@ -2,11 +2,12 @@
 
 import json
 import re
+import time
 from collections.abc import Iterator
 from datetime import UTC, datetime
 
 from saturn.scraping.fetcher import Fetcher, SourceError
-from saturn.sources.base import Found, Page, RawReview, hash_author
+from saturn.sources.base import Found, Page, RawReview, clean, hash_author
 
 REVIEWS = "https://api.steampowered.com/IUserReviewsService/GetAppReviews/v1/"
 DETAILS = "https://store.steampowered.com/api/appdetails"
@@ -16,11 +17,18 @@ STORE_LINK = re.compile(r"^https?://(?:store\.steampowered|steamcommunity)\.com/
 RECENT = 1  # EUserReviewsAppReviewsFilter_Recent: the only order that pages to the end
 ALL_PURCHASES = 1
 PAGE_SIZE = 100
+EMPTY_RETRIES = 3
+STEAM_ID = re.compile(r"7656119\d{10}")
+AUTHOR_FIELDS = ("num_reviews", "playtime_forever", "playtime_at_review")
 
 
 class Steam:
     name = "steam"
     label = "Steam"
+    continuous = True
+
+    def __init__(self, sleep=time.sleep):
+        self._sleep = sleep
 
     def match(self, query: str) -> str | None:
         query = query.strip()
@@ -56,7 +64,7 @@ class Steam:
         ]
 
     def pages(self, fetcher: Fetcher, external_id: str, limit: int) -> Iterator[Page]:
-        cursor, seen, remaining = "*", set(), limit
+        cursor, seen, remaining, empty, available = "*", set(), limit, 0, limit
         while remaining > 0:
             request = {
                 "appid": int(external_id),
@@ -70,8 +78,24 @@ class Steam:
             }
             response = fetcher.get(REVIEWS, {"input_json": json.dumps(request)})
             page = parse(response.json(), url=f"{REVIEWS}?appid={external_id}&cursor={cursor}")
+            available = min(available, sum(page.totals.values()) or available)
             if not page.reviews:
+                collected = limit - remaining
+                if collected >= available * 0.95:
+                    return
+                # Steam sometimes answers with nothing although more reviews exist.
+                empty += 1
+                if empty <= EMPTY_RETRIES:
+                    self._sleep(2.0**empty)
+                    continue
+                if not collected:
+                    raise SourceError(
+                        "Steam says this product has reviews but did not send any. Try again later."
+                    )
+                page.note = f"Steam stopped after {collected:,} of {available:,} reviews."
+                yield page
                 return
+            empty = 0
             yield page
             remaining -= len(page.reviews)
             seen.add(cursor)
@@ -86,14 +110,15 @@ def parse(payload: dict, url: str) -> Page:
         raise SourceError("Steam returned a reply in an unexpected format.")
     reviews = []
     for item in body.get("reviews", []):
-        author = item.get("author", {})
-        author_hash = None
-        if steam_id := author.pop("steamid", None):
-            author_hash = author["hash"] = hash_author("steam", steam_id)
+        steam_id = item.get("author", {}).get("steamid")
+        author = {name: item.get("author", {}).get(name) for name in AUTHOR_FIELDS}
+        author_hash = author["hash"] = hash_author("steam", steam_id) if steam_id else None
+        item["author"] = author
+        item["review"] = STEAM_ID.sub("[Steam ID removed]", clean(item.get("review", "")))
         reviews.append(
             RawReview(
                 external_id=str(item["recommendationid"]),
-                body=item.get("review", "").strip(),
+                body=item["review"].strip(),
                 author_hash=author_hash,
                 rating=1.0 if item["voted_up"] else 0.0,
                 language=item.get("language"),

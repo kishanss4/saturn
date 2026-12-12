@@ -2,7 +2,7 @@
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import numpy as np
 from scipy.stats import binomtest, poisson
@@ -25,12 +25,15 @@ class Surge:
         return {**self.__dict__, "day": self.day.isoformat()}
 
 
-def find(items: list[Item], partial_first_day: bool = True) -> tuple[list[Surge], dict[int, Signal]]:
-    """Surges and a light signal for reviews inside lopsided ones.
+Period = tuple[datetime, datetime]
+
+
+def find(items: list[Item], covered: list[Period]) -> tuple[list[Surge], dict[int, Signal]]:
+    """Surges, and a light signal for reviews inside lopsided ones.
 
     A sale, a patch or a news story also causes surges, so this is context and
-    not proof. `partial_first_day` drops the oldest day, which is usually cut
-    off by the collection limit.
+    not proof. `covered` holds the periods collected in full. A day outside
+    them is unknown, not quiet, so it takes no part.
     """
     by_day: dict[date, list[Item]] = defaultdict(list)
     for item in items:
@@ -38,25 +41,26 @@ def find(items: list[Item], partial_first_day: bool = True) -> tuple[list[Surge]
             by_day[item.written_at.date()].append(item)
     if not by_day:
         return [], {}
-    first, last = min(by_day), max(by_day)
-    if partial_first_day:
-        first += timedelta(days=1)
-    days = [first + timedelta(days=n) for n in range((last - first).days + 1)]
+    days = full_days(covered)
     if len(days) < MIN_DAYS:
         return [], {}
     counts = np.array([len(by_day.get(day, [])) for day in days])
 
-    surges, signals = [], {}
+    busy = {}
     for index, day in enumerate(days):
-        nearby = np.delete(counts, index)
-        usual = float(np.median(nearby))
+        usual = float(np.median(np.delete(counts, index)))
         # Review counts vary more than pure chance, so compare with twice the usual day.
         if counts[index] < MIN_COUNT or poisson.sf(counts[index] - 1, max(usual, 1) * 2) > 1e-4:
             continue
-        direction, share = _direction(
-            by_day[day], [i for d, group in by_day.items() if d != day for i in group]
-        )
-        surges.append(Surge(day, int(counts[index]), usual, direction, share))
+        busy[day] = usual
+
+    # The usual mix of opinions comes from quiet days only, or a long campaign
+    # would become its own normal.
+    quiet = [item for day in days if day not in busy for item in by_day.get(day, [])]
+    surges, signals = [], {}
+    for day, usual in busy.items():
+        direction, share = _direction(by_day[day], quiet)
+        surges.append(Surge(day, len(by_day[day]), usual, direction, share))
         if direction == "mixed":
             continue
         for item in by_day[day]:
@@ -68,6 +72,17 @@ def find(items: list[Item], partial_first_day: bool = True) -> tuple[list[Surge]
                     f"Posted on {day.isoformat()}, when {direction} reviews arrived far faster than usual.",
                 )
     return surges, signals
+
+
+def full_days(covered: list[Period]) -> list[date]:
+    """Days inside the collected periods, without the cut-off day at each start."""
+    days = set()
+    for start, end in covered:
+        day = start.date() if start.time() == datetime.min.time() else start.date() + timedelta(days=1)
+        while day < end.date():
+            days.add(day)
+            day += timedelta(days=1)
+    return sorted(days)
 
 
 def _direction(inside: list[Item], outside: list[Item]) -> tuple[str, float | None]:

@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, BeforeValidator, Field, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload
@@ -18,6 +18,7 @@ from saturn.insights import overview
 from saturn.jobs import queue
 from saturn.scraping.fetcher import Fetcher, SourceError
 from saturn.sources import registry
+from saturn.sources.base import clean
 
 ACTIVE = ("queued", "running")
 
@@ -33,17 +34,27 @@ api = FastAPI(title="SATURN", lifespan=lifespan)
 Db = Annotated[Session, Depends(get_session)]
 
 
-def defer(task: str, queue_name: str, **arguments) -> None:
-    queue.app.configure_task(task, queue=queue_name).defer(**arguments)
+def defer(session: Session, task, **arguments) -> None:
+    """Queue the job and commit, together, so neither can exist without the other."""
+    connection = session.connection().connection.driver_connection
+    task.configure(connection=connection).defer(**arguments)
+    session.commit()
+
+
+def cleaned(text: str) -> str:
+    return clean(text).strip()
+
+
+CleanText = Annotated[str, BeforeValidator(cleaned)]
 
 
 class AnalysisRequest(BaseModel):
-    query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    query: Annotated[CleanText, StringConstraints(min_length=1, max_length=500)]
     limit: int = Field(1000, ge=10)
 
 
 class CheckRequest(BaseModel):
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)]
+    text: Annotated[CleanText, StringConstraints(min_length=1, max_length=10_000)]
 
 
 def found(session: Session, table, key: int):
@@ -97,8 +108,8 @@ def start(request: AnalysisRequest, session: Db):
         return run_view(run)
     run = Run(subject_id=subject_id, requested=min(request.limit, settings().max_reviews_per_run))
     session.add(run)
-    session.commit()
-    defer("saturn.jobs.queue.run_analysis", "analysis", run_id=run.id)
+    session.flush()
+    defer(session, queue.run_analysis, run_id=run.id)
     return run_view(run)
 
 
@@ -143,6 +154,7 @@ def run_view(run: Run) -> dict:
         "done",
         "total",
         "error",
+        "note",
     )
     return {name: getattr(run, name) for name in fields}
 
@@ -296,8 +308,8 @@ def reviewer_profile(author_hash: str, session: Db):
 def start_check(request: CheckRequest, session: Db):
     check = TextCheck(text=request.text)
     session.add(check)
-    session.commit()
-    defer("saturn.jobs.queue.run_text_check", "checks", check_id=check.id)
+    session.flush()
+    defer(session, queue.run_text_check, check_id=check.id)
     return {"id": check.id}
 
 

@@ -1,16 +1,18 @@
 """Collect, analyse and read back through the API, on a real database."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 
 from saturn.analysis.sentiment import Feeling
 from saturn.api.main import api
+from saturn.cli import _run
 from saturn.db.models import RawPage, Review, Run, Subject
-from saturn.jobs import pipeline
+from saturn.jobs import pipeline, queue
 from saturn.scraping.fetcher import SourceError
 from saturn.sources.base import Found, Page, RawReview
 from saturn.sources.registry import SOURCES
@@ -49,7 +51,7 @@ def make_reviews() -> list[RawReview]:
 
 
 class FakeSteam:
-    name, label = "steam", "Steam"
+    name, label, continuous = "steam", "Steam", True
     reviews: list[RawReview] = []
 
     def match(self, query):
@@ -176,9 +178,81 @@ def test_raw_pages_are_kept(client, session, steam):
     assert session.scalar(select(func.count(RawPage.id))) == 3
 
 
-def test_text_check_is_queued(client, session):
-    check = client.post("/api/checks", json={"text": "hello"}).json()
+def work() -> None:
+    """Run every waiting job on a real worker, then stop."""
+
+    async def run():
+        async with queue.app.open_async():
+            await queue.app.run_worker_async(wait=False, install_signal_handlers=False)
+
+    _run(run())
+
+
+def test_the_worker_finishes_a_queued_run(client, session, steam):
+    run = client.post("/api/analyses", json={"query": "1", "limit": 100}).json()
+    work()
+    assert client.get(f"/api/runs/{run['id']}").json()["status"] == "done"
+
+
+def test_the_worker_reports_a_failed_source(client, session, steam):
+    steam.reviews = []
+    run = client.post("/api/analyses", json={"query": "1"}).json()
+    work()
+    view = client.get(f"/api/runs/{run['id']}").json()
+    assert (view["status"], view["error"]) == ("failed", "Steam returned no reviews for this product.")
+
+
+def test_text_check_goes_through_the_worker(client, session, steam):
+    check = client.post("/api/checks", json={"text": "Use my code SAVE20 \x00 now"}).json()
     assert client.get(f"/api/checks/{check['id']}").json()["done"] is False
+    work()
+    result = client.get(f"/api/checks/{check['id']}").json()["result"]
+    assert [s["code"] for s in result["signals"]] == ["promotion"]
+
+
+def test_a_run_whose_worker_died_is_picked_up_again(client, session, steam):
+    run = client.post("/api/analyses", json={"query": "1", "limit": 100}).json()
+    session.execute(text("UPDATE procrastinate_jobs SET status = 'doing', worker_id = NULL"))
+    session.execute(text("UPDATE runs SET status = 'running'"))
+    session.commit()
+
+    async def recover():
+        async with queue.app.open_async():
+            await queue.recover(0)
+
+    _run(recover())
+    work()
+    assert client.get(f"/api/runs/{run['id']}").json()["status"] == "done"
+
+
+def test_a_run_without_a_job_does_not_block_its_product(client, session, steam):
+    run = client.post("/api/analyses", json={"query": "1"}).json()
+    session.execute(text("DELETE FROM procrastinate_jobs"))
+    session.commit()
+    queue.close_orphans()
+    assert client.get(f"/api/runs/{run['id']}").json()["status"] == "failed"
+    assert client.post("/api/analyses", json={"query": "1"}).json()["id"] != run["id"]
+
+
+def test_an_edited_review_is_scored_again(client, session, steam):
+    analyse(client, session)
+    edited = replace(steam.reviews[1], body="Now it is bad and I regret it.", rating=0.0)
+    steam.reviews = [steam.reviews[0], edited, *steam.reviews[2:]]
+    run = analyse(client, session)
+    url = f"/api/subjects/{run['subject_id']}/reviews"
+    item = client.get(url, params={"q": "regret"}).json()["items"][0]
+    assert (item["rating"], item["sentiment"]["label"]) == (0.0, "negative")
+    assert client.get(f"/api/runs/{run['id']}").json()["added"] == 0
+
+
+def test_both_scores_describe_the_same_reviews(client, session, steam):
+    run = analyse(client, session)
+    late = [RawReview(f"late{n}", f"Not assessed yet {n}", f"l{n}", rating=0.0) for n in range(50)]
+    pipeline.save(session, run["subject_id"], late)
+    session.commit()
+    overview = client.get(f"/api/subjects/{run['subject_id']}").json()["overview"]
+    assert overview["waiting"] == 50
+    assert overview["positive_share"] == pytest.approx(35 / 45)
 
 
 def test_events_end_with_the_run(client, session, steam):

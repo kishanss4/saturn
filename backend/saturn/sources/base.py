@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -37,11 +38,14 @@ class Page:
     raw: str
     reviews: list[RawReview]
     totals: dict = field(default_factory=dict)
+    note: str | None = None  # something the reader should know, such as a source stopping early
 
 
 class Source(Protocol):
     name: str
     label: str
+    # Newest first without gaps, so the days between the oldest review and now are fully known.
+    continuous: bool
 
     def match(self, query: str) -> str | None:
         """Return the product id if `query` is a link or id this source understands."""
@@ -51,6 +55,14 @@ class Source(Protocol):
     def search(self, fetcher: Fetcher, query: str) -> list[Found]: ...
 
     def pages(self, fetcher: Fetcher, external_id: str, limit: int) -> Iterator[Page]: ...
+
+
+UNSTORABLE = re.compile("[\x00\ud800-\udfff]")
+
+
+def clean(text: str) -> str:
+    """Drop characters PostgreSQL cannot store: NUL and half of a surrogate pair."""
+    return UNSTORABLE.sub("", text)
 
 
 def hash_author(source: str, author_id: str) -> str:
