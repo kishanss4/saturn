@@ -47,10 +47,25 @@ def test_a_captured_page_becomes_a_product(client, session):
     finish(session, body["subject_id"])
     product = client.get(f"/api/subjects/{body['subject_id']}").json()
     assert (product["run"]["status"], product["overview"]["total"]) == ("done", body["found"])
-    assert product["source_label"] == "Captured page"
+    assert product["source_label"] == "metacritic.com"
     # The page may name the person who sent it, so it must not be kept.
     assert session.scalar(select(func.count(RawPage.id))) == 0
     assert client.post("/api/captures", json=CAPTURE, headers=TOKEN).json()["added"] == 0
+
+
+def test_reviews_without_a_rating_do_not_count_as_negative(client, session):
+    def sent(name: str, text: str) -> dict:
+        body = {"name": name, "content": base64.b64encode(text.encode()).decode()}
+        subject_id = client.post("/api/files", json=body).json()["subject_id"]
+        finish(session, subject_id)
+        listed = {s["id"]: s for s in client.get("/api/subjects").json()}[subject_id]
+        page = client.get(f"/api/subjects/{subject_id}").json()["overview"]
+        return {"list": listed["positive_share"], "page": page["positive_share"]}
+
+    unrated = "text\nIt stopped working after a week\nThe lid does not close\n"
+    assert sent("unrated.csv", unrated) == {"list": None, "page": None}
+    mixed = "text,rating\nGreat kettle and it boils fast,5\nIt is fine I suppose,3\nNo stars from me,\n"
+    assert sent("mixed.csv", mixed) == {"list": 0.5, "page": 0.5}
 
 
 def test_captures_need_the_token(client, session):
@@ -134,6 +149,9 @@ def test_safety_report_and_a_failed_lookup_keeps_old_recalls(client, session, re
     assert (group["category"], group["level"], group["independent"]) == ("fire", "repeated", 3)
     assert group["possible_record_ids"] == ["1"]  # a name match never makes a hazard official
     assert report["records_error"] is None
+    burns = client.get(f"/api/subjects/{subject}/reviews?hazard=fire").json()
+    assert sorted(r["id"] for r in burns["items"]) == sorted(group["review_ids"])
+    assert client.get(f"/api/subjects/{subject}/reviews?hazard=shock").json()["total"] == 0
 
     analyse(client, session)
     report = client.get(f"/api/subjects/{subject}/safety").json()

@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
 from saturn.config import ROOT, settings
-from saturn.db.models import Review, Run, Sentiment, Subject, TextCheck, Trust
+from saturn.db.models import HazardReport, Review, Run, Sentiment, Subject, TextCheck, Trust
 from saturn.db.session import get_session, open_session
 from saturn.extract.files import read_file
 from saturn.insights import overview
@@ -273,7 +273,7 @@ def subject_view(subject: Subject) -> dict:
     fields = ("id", "source", "kind", "name", "url", "image_url", "platform_totals")
     return {
         **{name: getattr(subject, name) for name in fields},
-        "source_label": registry.SOURCES[subject.source].label,
+        "source_label": registry.label(subject.source, subject.url),
     }
 
 
@@ -322,6 +322,7 @@ def reviews(
     sentiment: Literal["positive", "neutral", "negative"] | None = None,
     signal: Annotated[str | None, Query(max_length=40)] = None,
     cluster: int | None = None,
+    hazard: Annotated[str | None, Query(max_length=16)] = None,
     reviewer: Annotated[str | None, Query(max_length=32)] = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     sort: Literal["newest", "risk"] = "newest",
@@ -339,6 +340,10 @@ def reviews(
         query = query.where(Trust.signals.contains([{"code": signal}]))
     if cluster is not None:
         query = query.where(Trust.cluster == cluster)
+    if hazard:
+        query = query.where(
+            Review.id.in_(select(HazardReport.review_id).where(HazardReport.category == hazard))
+        )
     if reviewer:
         query = query.where(Review.author_hash == reviewer)
     if q:

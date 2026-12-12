@@ -11,14 +11,13 @@ Scope: `docs/lld/02-safety-radar.md`. New files only: `backend/saturn/safety/`, 
 - `safety/records.py`: NHTSA and CPSC recall lookup and matching.
 - `safety/timeline.py`: complaints per month per recalled component.
 - Tests for all four, with cut-down real replies in `tests/pages/recalls_nhtsa.json` and `recalls_cpsc.json`.
-
 - `research/data/hazard_sentences.jsonl`: 192 labelled sentences, split in half.
 
 ## Checked
 
 ```
 $ ../.venv/Scripts/python -m pytest tests/test_support.py tests/test_records.py tests/test_hazards.py -q
-61 passed in 6.76s      (before the model choice)
+65 passed in 4.50s
 $ ../.venv/Scripts/ruff check saturn/safety
 All checks passed!
 ```
@@ -70,7 +69,22 @@ harmless Steam sentences accepted: 5/21
 - Precision 0.79 comes from 34 accepted sentences, so the 95% interval is about 0.63 to 0.90. Development precision was 0.94, so part of that was fitting to the half it was chosen on.
 - Five of the seven mistakes are Steam sentences. In the app, games keep only the seizure category, so most sentences like these never reach the model. That makes the app's mix easier than this test, but it does not turn the miss into a pass.
 - About half of harmful sentences are missed. Absence of a hazard must never be worded as "safe".
+- I tried about 15 claim wordings and their combinations on the development half, which is a lot for 97 sentences. An earlier attempt at the test run was killed before it printed anything, so this is the only result I saw.
 - The threshold was not changed after this run. The test half is now used: any new model, wording or threshold needs newly labelled sentences.
+
+**Spot check on real use, not a second test.** I read 40 hazards picked at random from 600 complaints on the same ten vehicles, none of them in the labelled set. 38 were clearly about danger, one was a list of fault lights, and one had the wrong category (being shocked, filed under electric shock). The shock words were then narrowed to electric shock. That changes which sentences are read, not the model, claims or threshold. I did not rerun the test half.
+
+**Speed and memory** (GTX 1650, with other jobs running):
+
+| Input | Time |
+|---|---|
+| 3,000 vehicle complaints, 1,838 sentences to the model | 21 s in one run, 57 s in a busier one |
+| 5,500 game reviews, seizure category only | 2 s |
+| First load of the model | 28 s and 88 s |
+
+Peak GPU memory was 260 MB. The model loads inside `model_lock`, and `Classifier.predict` takes the lock per batch, so a pasted-text check can run in between.
+
+**End to end on 783 complaints for the 2022 Tesla Model 3**, with form flags and live recalls: crash `official` (240 reports), injury `official` (136), fire `repeated` (9), poisoning `repeated` (3).
 
 **What the app should do**
 
@@ -157,5 +171,9 @@ series = timeline.component_series([(r.written_at, r.meta["components"]), ...], 
 - A CPSC match never makes a hazard `official`, because a name cannot prove the same model. It appears in `possible_record_ids`. The LLD only says "for the same product"; I chose the stricter reading.
 - NHTSA answers HTTP 400 both for a misspelt model and for one with no recalls, so both read "Could not check", with that explanation.
 - "Crash" is broad. Most vehicle recalls mention crash risk, so most crash reports on a recalled vehicle become `official` even when the fault differs.
+- The monthly series has the same limit: 483 forward-collision complaints came before recall 24V153000, but that recall is about the pedestrian warning sound and most of the complaints I read are about sudden braking. Word it as "complaints about the same part", not "complaints about this fault".
+- Seizures in games are effectively unmeasured. 5,500 reviews held only two candidates, one a joke and one the words "Epilepsy thing", and the app accepted neither.
+- No ordinary consumer product is in the benchmark, so accuracy on those is unknown.
+- NHTSA recall links (`nhtsa.gov/recalls?nhtsaId=`) answered 403 to my script, so I could not confirm they open in a browser.
 - Undated reviews are shown but do not count towards `repeated`, so a file without dates never gets there.
 - A genuine report whose text was copied by others stops counting, because the trust cluster does not say who wrote it first.

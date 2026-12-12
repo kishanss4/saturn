@@ -6,9 +6,10 @@ export interface Signal { code: string; family: string; weight: number; detail: 
 export interface Run {
   id: number; subject_id: number; status: "queued" | "running" | "done" | "failed"; stage: string;
   requested: number; fetched: number; added: number; done: number; total: number; error: string | null;
+  note: string | null;
 }
 export interface SubjectSummary {
-  id: number; source: string; source_label: string; name: string; url: string | null;
+  id: number; source: string; source_label: string; kind: "reviews" | "complaints"; name: string; url: string | null;
   image_url: string | null; platform_totals: { positive?: number; negative?: number };
   reviews?: number; positive_share?: number | null;
 }
@@ -19,7 +20,7 @@ export interface Surge {
   day: string; count: number; usual: number; direction: "positive" | "negative" | "mixed";
   positive_share: number | null;
 }
-export interface Cluster { number: number; reviews: number[]; authors: number; hours: number | null; sample: string }
+export interface Cluster { number: number; reviews: number[]; authors: number | null; hours: number | null; sample: string }
 export interface SubjectDetail extends SubjectSummary {
   run: Run | null;
   overview: {
@@ -34,7 +35,7 @@ export interface SubjectDetail extends SubjectSummary {
 }
 export interface Review {
   id: number; text: string; rating: number | null; language: string | null; written_at: string | null;
-  reviewer: string | null; meta: Record<string, number | boolean | null>;
+  reviewer: string | null; meta: Record<string, number | boolean | string | string[] | null>;
   sentiment: { label: Mood; score: number; confidence: number } | null;
   trust: { risk: number; tier: Tier; signals: Signal[]; cluster: number | null; ai_checked: boolean } | null;
 }
@@ -59,6 +60,25 @@ export interface LabProduct {
   name: string; reviews: number; days: number; background: { some: number; strong: number }; results: LabResult[];
 }
 export interface Lab { version: string; products: LabProduct[] }
+export interface HazardGroup {
+  category: string; level: "official" | "repeated" | "single"; review_ids: number[];
+  independent: number; counted: "accounts" | "reports"; span_days: number;
+  record_ids: string[]; possible_record_ids: string[];
+  sentences: { review_id: number; sentence: string; score: number }[];
+}
+export interface OfficialRecord {
+  authority: string; record_id: string; published: string; title: string; summary: string;
+  url: string; match: "exact" | "possible"; component: string | null;
+}
+export interface Series {
+  component: string; months: { month: string; count: number }[]; undated: number;
+  recalls: { record_id: string; published: string; complaints_before: number }[];
+}
+export interface SafetyReport {
+  kind: "physical" | "software" | "media"; checked_at: string | null; unread: number;
+  hazards: HazardGroup[]; records: OfficialRecord[]; records_error: string | null; series: Series[];
+}
+export interface Upload { name: string; found: number; added: number; subject_id: number }
 export interface Check { id: number; done: boolean; result: CheckResult | null; error: string | null }
 
 const UNREACHABLE = "Can't reach the Saturn server. Check that it is running.";

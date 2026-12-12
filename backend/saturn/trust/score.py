@@ -4,7 +4,7 @@ from collections import defaultdict
 
 from saturn.trust.signals import COPIED, MACHINE, Signal
 
-VERSION = "trust-2"
+VERSION = "trust-3"
 CLEAR, SOME, STRONG = "clear", "some", "strong"
 SOME_FROM, STRONG_FROM = 25, 60
 WEAK = 0.15  # families at or below this do not count as corroboration

@@ -1,6 +1,7 @@
 """Does the hazard check tell real danger from "this game is fire"?
 
-Every sentence contains a hazard word, so this measures the model step only.
+Every sentence contained a hazard word when collected ("shock" was narrowed to
+electric shock afterwards), so this measures the model step only.
 Harmful ones come from NHTSA complaints. Harmless ones come from the same
 complaints ("there were no injuries") and from Steam reviews. Claude labelled
 them by reading each one; no second person checked the labels.
@@ -14,6 +15,7 @@ import json
 import sys
 
 import numpy as np
+
 from saturn.config import ROOT
 from saturn.safety.hazards import CLAIMS, THRESHOLD, entailment
 

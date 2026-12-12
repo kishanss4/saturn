@@ -22,6 +22,7 @@ def found(items, kind="physical", score=yes):
         ("The charger caught fire overnight.", "fire"),
         ("It burned my hand badly", "fire"),
         ("I got an electric shock from the handle", "shock"),
+        ("It shocked me when I touched the metal", "shock"),
         ("The blade slipped and I needed stitches", "injury"),
         ("My son started choking on a loose button", "choking"),
         ("Everyone who ate it got food poisoning", "poisoning"),
@@ -39,6 +40,13 @@ def test_hazard_words_make_a_candidate(sentence, category):
 @pytest.mark.parametrize("sentence", ["I hired a plumber", "Great shot, very firm", "Rashid liked it"])
 def test_words_that_only_contain_a_hazard_word_do_not(sentence):
     assert candidates(sentence) == []
+
+
+@pytest.mark.parametrize(
+    "sentence", ["I was shocked at the price", "Front shocks were replaced", "What a shock"]
+)
+def test_surprise_and_car_parts_are_not_electric_shocks(sentence):
+    assert "shock" not in candidates(sentence)
 
 
 def test_the_word_hazard_names_no_category_of_its_own():
@@ -92,3 +100,12 @@ def test_unreadable_languages_are_counted_not_passed_as_safe():
 def test_long_run_on_text_is_cut():
     parts = sentences("word " * 120 + "\nnext line")
     assert [len(p.split()) for p in parts] == [MAX_WORDS, MAX_WORDS, 20, 2]
+
+
+def test_a_ticked_box_prefers_a_sentence_that_shows_harm():
+    text = "The contact owned a car. The airbag tore the skin on both arms and it was unsafe."
+    item = Item(1, text, language="english", meta={"injuries": 1})
+    (better,) = find([item], "physical", lambda texts: [0.9] * len(texts))
+    assert better.sentence.startswith("The airbag")
+    (fallback,) = find([Item(1, "The contact owned a car.", meta={"injuries": 1})], "physical", list)
+    assert (fallback.sentence, fallback.score) == ("The contact owned a car.", 0.0)

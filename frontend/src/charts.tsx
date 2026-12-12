@@ -2,7 +2,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { Mood, Point, Surge, Unit } from "./api";
 import { count, percent, shortDay } from "./format";
 
-function useWidth() {
+export function useWidth() {
   const ref = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => {
@@ -15,7 +15,7 @@ function useWidth() {
 }
 
 /** Round axis maximum: 1, 2 or 5 times a power of ten. */
-function niceMax(value: number) {
+export function niceMax(value: number) {
   const power = 10 ** Math.floor(Math.log10(Math.max(value, 1)));
   return [1, 2, 5, 10].map((step) => step * power).find((top) => top >= value && top >= 2) ?? value;
 }

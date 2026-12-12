@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from saturn.trust import copies, reviewer, score, text, timing
+from saturn.trust import ai_text, copies, engine, reviewer, score, text, timing
 from saturn.trust.signals import COPIED, MACHINE, REVIEWER, TEXT, Item, Signal
 
 START = datetime(2026, 1, 1, tzinfo=UTC)
@@ -65,6 +65,26 @@ def test_copies_by_different_accounts_form_one_cluster():
 
 def test_one_person_repeating_themselves_is_not_a_group():
     assert copies.find([Item(n, PITCH, author="same") for n in range(5)]) == ([], {})
+
+
+def test_copies_without_account_names_are_never_strong():
+    """The source may be showing one person's report five times."""
+    items = [Item(n, PITCH, written_at=START + timedelta(days=n)) for n in range(5)]
+    clusters, signals = copies.find(items)
+    assert clusters[0].authors is None
+    assert "does not say whether different people" in signals[0][1].detail
+    assert {v.tier for v in engine.assess(items).verdicts.values()} == {"some"}
+
+
+def test_reports_typed_by_agency_staff_are_not_copies():
+    form = (
+        "The contact owns a 2022 Tesla Model 3. The contact stated while driving {} MPH, the vehicle "
+        "experienced phantom braking. The vehicle was not diagnosed nor repaired by a mechanic or dealer."
+        " The manufacturer was not made aware of the failure. The failure mileage was approximately {}."
+    )
+    own = [Item(n, form.format(60 + n, 900 * n), meta={"typed_by_staff": True}) for n in range(1, 9)]
+    assert copies.find(own) == ([], {})
+    assert "staff" in ai_text.why_skipped(own[0])
 
 
 def test_short_common_phrases_are_not_copies():

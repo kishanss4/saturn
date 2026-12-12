@@ -64,7 +64,7 @@ def find(items: list[Item], covered: list[Period]) -> tuple[list[Surge], dict[in
         if direction == "mixed":
             continue
         for item in by_day[day]:
-            if item.rating is not None and (item.rating >= 0.5) == (direction == "positive"):
+            if item.rating is not None and (item.rating > 0.5) == (direction == "positive"):
                 signals[item.id] = Signal(
                     "surge",
                     TIMING,
@@ -86,8 +86,8 @@ def full_days(covered: list[Period]) -> list[date]:
 
 
 def _direction(inside: list[Item], outside: list[Item]) -> tuple[str, float | None]:
-    tally = Counter(i.rating >= 0.5 for i in inside if i.rating is not None)
-    base = [i.rating >= 0.5 for i in outside if i.rating is not None]
+    tally = Counter(i.rating > 0.5 for i in inside if i.rating is not None)
+    base = [i.rating > 0.5 for i in outside if i.rating is not None]
     total = tally.total()
     if not total:
         return "mixed", None

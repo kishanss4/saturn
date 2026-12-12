@@ -24,6 +24,8 @@ def _classifier():
 
 
 def why_skipped(item: Item) -> str | None:
+    if item.typed_by_staff:
+        return "agency staff typed it, not the reporter."
     if len(item.words) < MIN_WORDS:
         return f"it needs at least {MIN_WORDS} words."
     if item.language and item.language.lower() not in ENGLISH:

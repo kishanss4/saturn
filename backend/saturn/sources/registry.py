@@ -26,6 +26,14 @@ def match(query: str) -> tuple[Source, str] | None:
     return None
 
 
+def label(source: str, url: str | None) -> str:
+    """The website a page came from says more than how it reached us."""
+    host = urlsplit(url or "").hostname
+    if source in ("web", "capture") and host:
+        return host.removeprefix("www.")
+    return SOURCES[source].label
+
+
 def product_kind(source: str, url: str | None) -> str:
     """What could physically go wrong. An unknown product counts as physical, so nothing is missed."""
     if source == "steam":

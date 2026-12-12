@@ -165,7 +165,7 @@ def grid(real: list[Item], covered: Period, sizes=(0.01, 0.05, 0.2), seed: int =
 
 
 def _share(items: list[Item]) -> float:
-    rated = [i.rating >= 0.5 for i in items if i.rating is not None]
+    rated = [i.rating > 0.5 for i in items if i.rating is not None]
     return sum(rated) / len(rated) if rated else 0.0
 
 

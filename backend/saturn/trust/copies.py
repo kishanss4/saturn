@@ -24,7 +24,7 @@ BOXES = "☐☑☒✅❎⬜🔲🔳"  # ticked-box templates: the same form, dif
 class Cluster:
     number: int
     reviews: list[int]
-    authors: int
+    authors: int | None  # None when the source does not say who wrote some of them
     hours: float | None
     sample: str
 
@@ -34,7 +34,7 @@ class Cluster:
 
 def find(items: list[Item]) -> tuple[list[Cluster], dict[int, tuple[int, Signal]]]:
     """Clusters, and for each member review its cluster number and signal."""
-    pool = [i for i in items if _comparable(i.text)]
+    pool = [i for i in items if not i.typed_by_staff and _comparable(i.text)]
     if len(pool) < 2:
         return [], {}
     matrix = TfidfVectorizer(
@@ -69,21 +69,24 @@ def find(items: list[Item]) -> tuple[list[Cluster], dict[int, tuple[int, Signal]
     clusters, signals = [], {}
     for members in sorted(groups.values(), key=len, reverse=True):
         # One person repeating themselves is not a group.
-        authors = len({m.author or f"unknown-{m.id}" for m in members})
-        if authors < 2:
+        authors = len({m.author for m in members}) if all(m.author for m in members) else None
+        if authors == 1:
             continue
         times = sorted(m.written_at for m in members if m.written_at)
         hours = (times[-1] - times[0]).total_seconds() / 3600 if len(times) > 1 else None
         cluster = Cluster(len(clusters) + 1, [m.id for m in members], authors, hours, members[0].text[:300])
         clusters.append(cluster)
         distinctive = all(_at_least(m.text, LONG_WORDS, LONG_CHARS) for m in members)
-        weight = 0.45 if authors == 2 or not distinctive else 0.6 if authors < 5 else 0.75
-        signal = Signal(
-            "copied_text",
-            COPIED,
-            weight,
-            f"Nearly the same text was posted by {authors} different accounts.",
-        )
+        if authors is None:
+            weight = 0.45  # it could be one person sending the same thing again
+            detail = (
+                f"Nearly the same text appears {len(members)} times. "
+                "The source does not say whether different people sent it."
+            )
+        else:
+            weight = 0.45 if authors == 2 or not distinctive else 0.6 if authors < 5 else 0.75
+            detail = f"Nearly the same text was posted by {authors} different accounts."
+        signal = Signal("copied_text", COPIED, weight, detail)
         signals.update({m.id: (cluster.number, signal) for m in members})
     return clusters, signals
 

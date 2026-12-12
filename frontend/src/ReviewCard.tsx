@@ -44,6 +44,11 @@ export function Evidence({ signals }: { signals: Signal[] }) {
 
 const LONG = 480;
 
+function ratingText({ rating, meta }: Review) {
+  if (meta.rating_given != null && meta.rating_best != null) return `Rated ${meta.rating_given} of ${meta.rating_best}`;
+  return rating! > 0.5 ? "Recommended" : "Not recommended";
+}
+
 export function ReviewCard({ review, context, onCluster }: {
   review: Review;
   context?: ReactNode;
@@ -58,7 +63,7 @@ export function ReviewCard({ review, context, onCluster }: {
       <header className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-muted">
         {context}
         {review.rating != null && (
-          <span className="font-semibold text-ink">{review.rating >= 0.5 ? "Recommended" : "Not recommended"}</span>
+          <span className="font-semibold text-ink">{ratingText(review)}</span>
         )}
         {sentiment && (
           <span className="flex items-center gap-2">

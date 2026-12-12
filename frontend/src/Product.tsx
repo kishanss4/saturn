@@ -6,6 +6,7 @@ import { Bars, MoodBar, Trend } from "./charts";
 import { count, day, percent, plural, signalName } from "./format";
 import { ReviewCard, TierBadge, tierNames } from "./ReviewCard";
 import { Ring, type RingPoint } from "./Ring";
+import { Safety } from "./Safety";
 
 const stages: Record<string, string> = {
   queued: "Waiting for the worker",
@@ -13,6 +14,7 @@ const stages: Record<string, string> = {
   sentiment: "Reading how each one feels",
   "ai text": "Checking for AI text",
   trust: "Comparing reviews and accounts",
+  safety: "Looking for reports of harm",
 };
 const tiers: Tier[] = ["strong", "some", "clear"];
 const isActive = (run: Run | null | undefined) => run?.status === "queued" || run?.status === "running";
@@ -48,7 +50,7 @@ export function Product() {
   const product = useQuery({ queryKey: ["product", id], queryFn: () => get<SubjectDetail>(`/subjects/${id}`) });
   const ring = useQuery({ queryKey: ["ring", id], queryFn: () => get<RingPoint[]>(`/subjects/${id}/ring`) });
   const refresh = () => {
-    for (const key of ["product", "ring", "reviews"]) client.invalidateQueries({ queryKey: [key, id] });
+    for (const key of ["product", "ring", "reviews", "safety"]) client.invalidateQueries({ queryKey: [key, id] });
   };
   const run = useLiveRun(product.data?.run, refresh);
   const rerun = useMutation({
@@ -58,7 +60,11 @@ export function Product() {
 
   if (product.error) return <p role="alert" className="wrap py-16">{product.error.message}</p>;
   if (!product.data) return <p className="wrap py-16 text-muted">Loading…</p>;
-  const { name, url, overview, trust, platform_totals: totals, source_label: platform } = product.data;
+  const { name, url, source, kind, overview, trust, platform_totals: totals, source_label: platform } = product.data;
+  const complaints = kind === "complaints";
+  const noun = complaints ? "complaint" : "review";
+  const rated = overview.positive_share != null;
+  const sent = source === "capture" || source === "file"; // only the user can send these again
   const ready = overview.total > 0 && Object.keys(overview.tiers).length > 0;
   const points = ring.data ?? [];
 
@@ -76,15 +82,16 @@ export function Product() {
             <h1 className="title text-[clamp(2rem,4.5vw,3.25rem)]">{name}</h1>
             {ready && overview.first && overview.last && (
               <p className="mt-3 text-muted">
-                {plural(overview.total, "review")}, {day(overview.first)} to {day(overview.last)}
+                {plural(overview.total, noun)}, {day(overview.first)} to {day(overview.last)}
               </p>
             )}
             <p className="mt-1 flex flex-wrap gap-x-5">
               {url && <a className="link" href={url} target="_blank" rel="noreferrer">Open on {platform}</a>}
-              {!isActive(run) && (
-                <button className="link" disabled={rerun.isPending} onClick={() => rerun.mutate()}>Get new reviews</button>
+              {!isActive(run) && !sent && (
+                <button className="link" disabled={rerun.isPending} onClick={() => rerun.mutate()}>Get new {noun}s</button>
               )}
             </p>
+            {run?.note && <p className="mt-3 max-w-[40ch] text-sm text-muted">{run.note}</p>}
             {rerun.error && <p role="alert" className="mt-3">{rerun.error.message}</p>}
             {run?.status === "failed" && <p role="alert" className="mt-3">The last collection stopped. {run.error}</p>}
             {run && isActive(run) && ready && <div className="mt-5"><Progress run={run} /></div>}
@@ -110,8 +117,8 @@ export function Product() {
           <>
             <Ring
               points={points}
-              value={percent(overview.positive_share)}
-              caption="recommend it"
+              value={rated ? percent(overview.positive_share) : count(overview.total)}
+              caption={!rated ? `${noun}s` : source === "steam" ? "recommend it" : "rate it well"}
               selected={selected}
               onSelect={setSelected}
               label={`${plural(points.length, "review")} drawn as rings around a planet. Use the arrow keys to move between reviews and Enter to read one. The full list is further down the page.`}
@@ -119,7 +126,7 @@ export function Product() {
             />
             <div className="wrap relative z-10 grid gap-6 pb-12">
               {selected != null && <Selected id={selected} onClose={() => setSelected(null)} />}
-              <RingKey />
+              <RingKey noun={noun} />
             </div>
           </>
         )}
@@ -135,14 +142,25 @@ export function Product() {
         <div className="day">
           <div className="wrap space-y-20">
             <section className="grid gap-x-16 gap-y-10 lg:grid-cols-2">
-              <Verdict overview={overview} totals={totals} platform={platform} />
-              <div>
-                <h2 className="heading mb-4">How the text reads</h2>
-                <MoodBar parts={overview.sentiment} onPick={(mood) => pick("sentiment", mood)} />
-              </div>
+              {complaints ? (
+                <p className="text-[clamp(1.5rem,2.6vw,2rem)] leading-snug font-medium tracking-tight text-pretty lg:col-span-2">
+                  Owners filed these with the US road safety agency, which does not verify each one. Everyone here reports
+                  a problem, so there is no score.
+                </p>
+              ) : (
+                <>
+                  <Verdict overview={overview} totals={totals} platform={platform} />
+                  <div>
+                    <h2 className="heading mb-4">How the text reads</h2>
+                    <MoodBar parts={overview.sentiment} onPick={(mood) => pick("sentiment", mood)} />
+                  </div>
+                </>
+              )}
             </section>
 
-            {overview.trend.points.length > 1 && (
+            <section><Safety id={id!} noun={noun} onRead={(hazard) => pick("hazard", hazard)} /></section>
+
+            {rated && overview.trend.points.length > 1 && (
               <section>
                 <h2 className="heading">How opinion has moved</h2>
                 <p className="mt-1 mb-5 text-muted">
@@ -157,7 +175,7 @@ export function Product() {
               <div>
                 <h2 className="heading">What was noticed</h2>
                 <p className="mt-1 mb-4 text-muted">
-                  Reviews showing each signal. A signal is a reason to look closer, not proof.
+                  {complaints ? "Complaints" : "Reviews"} showing each signal. A signal is a reason to look closer, not proof.
                 </p>
                 {signals.length > 0 ? (
                   <Bars
@@ -168,18 +186,18 @@ export function Product() {
                   <p>Nothing unusual in these reviews.</p>
                 )}
                 <p className="mt-4 max-w-[60ch] text-sm text-muted">
-                  {count(trust.ai_checked ?? 0)} of {count(overview.total)} reviews could be checked for AI text. The rest
+                  {count(trust.ai_checked ?? 0)} of {count(overview.total)} {noun}s could be checked for AI text. The rest
                   were too short or not in English.
                 </p>
               </div>
               <div className="space-y-10">
-                <Clusters trust={trust} onPick={(number) => pick("cluster", String(number))} />
-                <Surges trust={trust} />
+                <Clusters trust={trust} noun={noun} onPick={(number) => pick("cluster", String(number))} />
+                <Surges trust={trust} noun={noun} />
               </div>
             </section>
 
             <section ref={list} className="scroll-mt-6">
-              <Explorer id={id!} filters={filters} setFilters={setFilters} />
+              <Explorer id={id!} noun={noun} filters={filters} setFilters={setFilters} />
             </section>
           </div>
         </div>
@@ -190,10 +208,10 @@ export function Product() {
 
 type Trust = SubjectDetail["trust"];
 
-function RingKey() {
+function RingKey({ noun }: { noun: string }) {
   return (
     <div className="grid items-center gap-x-12 gap-y-3 text-sm text-muted md:grid-cols-[1.2fr_1fr_auto]">
-      <p className="text-ink">Each particle is one review, placed by date around the planet. Drag to turn, select one to read it.</p>
+      <p className="text-ink">Each particle is one {noun}, placed by date around the planet. Drag to turn, select one to read it.</p>
       <div>
         <div
           className="h-1.5 rounded-full"
@@ -237,13 +255,16 @@ function Verdict({ overview, totals, platform }: {
   platform: string;
 }) {
   const strong = overview.tiers.strong ?? 0;
+  const rated = overview.positive_share != null;
   const all = (totals.positive ?? 0) + (totals.negative ?? 0);
   return (
     <div>
       <p className="text-[clamp(1.5rem,2.6vw,2rem)] leading-snug font-medium tracking-tight text-pretty">
-        {strong > 0
+        {strong > 0 && !rated
+          ? `${plural(strong, "review")} ${strong === 1 ? "is" : "are"} strongly flagged.`
+          : strong > 0
           ? `Leave out the ${plural(strong, "strongly flagged review")}, and the score goes from ${percent(overview.positive_share, 1)} to ${percent(overview.trusted.positive_share, 1)}.`
-          : "No review was strongly flagged, so the score stands as it is."}
+          : rated ? "No review was strongly flagged, so the score stands as it is." : "No review was strongly flagged."}
       </p>
       {all > 0 && (
         <p className="mt-4 text-muted">
@@ -254,18 +275,18 @@ function Verdict({ overview, totals, platform }: {
   );
 }
 
-function Clusters({ trust, onPick }: { trust: Trust; onPick: (number: number) => void }) {
+function Clusters({ trust, noun, onPick }: { trust: Trust; noun: string; onPick: (number: number) => void }) {
   const clusters = trust.clusters ?? [];
   return (
     <div>
-      <h2 className="heading">Same text, different accounts</h2>
-      {clusters.length === 0 && <p className="mt-2 text-muted">No near-identical reviews from different accounts.</p>}
+      <h2 className="heading">Nearly the same text</h2>
+      {clusters.length === 0 && <p className="mt-2 text-muted">No near-identical {noun}s from different people.</p>}
       <ul className="mt-3 space-y-1">
-        {clusters.slice(0, 5).map(({ number, authors, hours, sample }) => (
+        {clusters.slice(0, 5).map(({ number, reviews, authors, hours, sample }) => (
           <li key={number}>
             <button className="row" onClick={() => onPick(number)}>
               <span className="font-semibold">
-                {plural(authors, "account")}
+                {authors == null ? plural(reviews.length, noun) : plural(authors, "account")}
                 {hours != null && hours < 48 && `, within ${plural(Math.max(1, Math.round(hours)), "hour")}`}
               </span>
               <span className="line-clamp-2 text-muted wrap-anywhere">{sample}</span>
@@ -277,19 +298,19 @@ function Clusters({ trust, onPick }: { trust: Trust; onPick: (number: number) =>
   );
 }
 
-function Surges({ trust }: { trust: Trust }) {
+function Surges({ trust, noun }: { trust: Trust; noun: string }) {
   const surges = trust.surges ?? [];
   return (
     <div>
       <h2 className="heading">Unusual surges</h2>
       {surges.length === 0 ? (
-        <p className="mt-2 text-muted">Reviews arrived at a steady pace.</p>
+        <p className="mt-2 text-muted">No day stood out.</p>
       ) : (
         <>
           <ul className="mt-3 space-y-1.5">
             {surges.slice(-5).reverse().map((surge) => (
               <li key={surge.day}>
-                <strong className="font-semibold">{day(surge.day)}.</strong> {count(surge.count)} reviews, usually{" "}
+                <strong className="font-semibold">{day(surge.day)}.</strong> {count(surge.count)} {noun}s, usually{" "}
                 {count(surge.usual)}.{" "}
                 {surge.direction === "mixed" ? "The mix of opinions was normal." : `Unusually ${surge.direction}.`}
               </li>
@@ -320,8 +341,9 @@ function Progress({ run }: { run: Run }) {
   );
 }
 
-function Explorer({ id, filters, setFilters }: {
+function Explorer({ id, noun, filters, setFilters }: {
   id: string;
+  noun: string;
   filters: URLSearchParams;
   setFilters: ReturnType<typeof useSearchParams>[1];
 }) {
@@ -353,7 +375,7 @@ function Explorer({ id, filters, setFilters }: {
     <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
       <div className="space-y-4 self-start lg:sticky lg:top-8">
         <div>
-          <h2 className="heading">Read the reviews</h2>
+          <h2 className="heading">Read the {noun}s</h2>
           {data && <p className="figures mt-1 text-muted">{plural(data.total, "match", "matches")}</p>}
         </div>
         <form
@@ -375,11 +397,14 @@ function Explorer({ id, filters, setFilters }: {
         ])}
         {picker("tier", "Trust", [["", "Any level"], ...tiers.map((tier): [string, string] => [tier, tierNames[tier]])])}
         {picker("sort", "Order", [["", "Newest first"], ["risk", "Most signals first"]])}
-        {(value("signal") || value("cluster")) && (
+        {(value("signal") || value("cluster") || value("hazard")) && (
           <p className="text-sm">
-            Only showing {value("signal") ? signalName(value("signal")).toLowerCase() : "matching text"}.{" "}
+            Only showing{" "}
+            {value("hazard")
+              ? "reports of harm"
+              : value("signal") ? signalName(value("signal")).toLowerCase() : "matching text"}.{" "}
             <button className="link" onClick={() => setFilters({}, { replace: true, preventScrollReset: true })}>
-              Show all reviews
+              Show all
             </button>
           </p>
         )}
@@ -396,7 +421,7 @@ function Explorer({ id, filters, setFilters }: {
             </li>
           ))}
         </ul>
-        {data?.total === 0 && <p className="text-muted">No reviews match these filters.</p>}
+        {data?.total === 0 && <p className="text-muted">No {noun}s match these filters.</p>}
         {pages > 1 && (
           <nav aria-label="Review pages" className="mt-4 flex items-center justify-between">
             <button className="button-quiet" disabled={page <= 1} onClick={() => change("page", String(page - 1))}>

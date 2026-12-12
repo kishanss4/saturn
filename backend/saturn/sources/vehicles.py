@@ -17,6 +17,7 @@ TRIES = 3
 VIN = re.compile(r"\b(?=[A-Z]*\d)[A-HJ-NPR-Z0-9]{17}\b", re.I | re.A)
 PHONE = re.compile(r"(?<![\w-])(?:\+?1[-. ]?)?\(?\d{3}\)?[-. ]\d{3}[-. ]\d{4}(?![\w-])", re.A)
 EMAIL = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+", re.A)
+BY_PHONE = re.compile(r"\W*(?:TL\W*)?the contact\b", re.I)
 
 _lists: dict[tuple, list[str]] = {}  # NHTSA's makes and models, which change rarely
 
@@ -102,9 +103,10 @@ def without_personal_details(text: str) -> str:
 
 def _review(row: dict) -> RawReview:
     incident = _date(row.get("dateOfIncident"))
+    body = without_personal_details(row.get("summary") or "")
     return RawReview(
         external_id=str(row["odiNumber"]),
-        body=without_personal_details(row.get("summary") or ""),
+        body=body,
         language="english",
         written_at=_date(row["dateComplaintFiled"]),
         meta={
@@ -115,6 +117,8 @@ def _review(row: dict) -> RawReview:
             "fire": bool(row.get("fire")),
             "injuries": row.get("numberOfInjuries") or 0,
             "deaths": row.get("numberOfDeaths") or 0,
+            # Staff type up phone complaints in set phrases, so they all read alike.
+            "typed_by_staff": bool(BY_PHONE.match(body)),
         },
     )
 

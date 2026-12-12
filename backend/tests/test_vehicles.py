@@ -128,6 +128,7 @@ def test_complaint_is_kept_without_vehicle_number_or_contact_details(fetcher):
         "fire": False,
         "injuries": 2,
         "deaths": 0,
+        "typed_by_staff": False,
     }
     for secret in ("5YJ3E1EA6NF", "010-4477", "mail.test", "\\u0000"):
         assert secret not in page.raw + review.body + json.dumps(review.meta)
@@ -169,3 +170,17 @@ def test_unexpected_format_is_an_error(fetcher, nhtsa):
     nhtsa["complaints"].mock(return_value=httpx.Response(200, json={"hello": 1}))
     with pytest.raises(SourceError, match="unexpected format"):
         list(source().pages(fetcher, "2022/TESLA/MODEL 3", 9))
+
+
+@pytest.mark.parametrize(
+    ("summary", "staff"),
+    [
+        ("The contact owns a 2022 Tesla Model 3. The contact stated the brakes failed.", True),
+        ("TL* THE CONTACT RENTED A 2012 FORD FOCUS.", True),
+        ("I called the contact number and nobody answered.", False),
+    ],
+)
+def test_complaints_typed_up_by_staff_are_marked(fetcher, nhtsa, summary, staff):
+    nhtsa["complaints"].mock(return_value=reply([{**COMPLAINT, "summary": summary}]))
+    (page,) = source().pages(fetcher, "2022/TESLA/MODEL 3", 9)
+    assert page.reviews[0].meta["typed_by_staff"] is staff

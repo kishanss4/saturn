@@ -30,7 +30,8 @@ POISONING, CRASH, SEIZURE = "poisoning", "crash", "seizure"
 TERMS = {
     FIRE: r"fires?|flames?|burn(?:s|ed|ing|t)?|smok(?:e|ed|ing)|explo(?:d\w*|sions?)|overheat\w*|scald\w*"
     r"|melt(?:s|ed|ing)?|ignit(?:e|es|ed|ing)",
-    SHOCK: r"shock(?:s|ed)?|electrocut\w+|zapped",
+    SHOCK: r"electric(?:al)? shocks?|electrocut\w+|zapped|(?:got|get|getting) (?:a shock|shocked)"
+    r"|shock(?:s|ed) (?:me|my|him|his|her|us)",
     INJURY: r"injur\w+|hurts?|lacerat\w+|bleeding|blood|bruis\w+|fractur\w+|concussion|amputat\w+|wounds?"
     r"|stitches|hospital\w*|emergency room|kill(?:s|ed|ing)?|death|died|fatal\w*"
     r"|broke (?:my|his|her) (?:arm|leg|wrist|hand|finger|nose|toe|foot|neck|back)|tip[- ]?over|entrapment",
@@ -66,6 +67,7 @@ def find(items: list[Item], kind: str, score: Scorer | None = None) -> list[Haza
 
     `kind` is "physical", "software" or "media". Crash, fire and injury boxes
     ticked on an official complaint form are used as they are, without the model.
+    A sentence that does not name the harm scores 0, so any better one replaces it.
     """
     allowed = CATEGORIES[kind]
     best: dict[tuple[int, str], Hazard] = {}
@@ -77,8 +79,9 @@ def find(items: list[Item], kind: str, score: Scorer | None = None) -> list[Haza
         found = [(part, [c for c in candidates(part) if c in allowed]) for part in parts]
         for category in ticked(item.meta or {}):
             if category in allowed and parts:
-                sentence = next((part for part, named in found if category in named), parts[0])
-                best[item.id, category] = Hazard(item.id, category, sentence, 1.0)
+                sentence = next((part for part, named in found if category in named), None)
+                score_of_box = 1.0 if sentence else 0.0
+                best[item.id, category] = Hazard(item.id, category, sentence or parts[0], score_of_box)
         waiting += [(item.id, part, named) for part, named in found if named]
 
     scores = (score or entailment)([part for _, part, _ in waiting]) if waiting else []

@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 from saturn.db.models import Review, Sentiment, Subject, Trust
 from saturn.trust.score import STRONG
 
-POSITIVE = case((Review.rating >= 0.5, 1.0), else_=0.0)
+# Better than halfway, so 3 of 5 stars is not positive. No rating gives NULL, which averages skip.
+POSITIVE = case((Review.rating > 0.5, 1.0), (Review.rating.is_not(None), 0.0))
 
 
 def build(session: Session, subject: Subject) -> dict:
@@ -22,7 +23,7 @@ def build(session: Session, subject: Subject) -> dict:
         count, share, score = session.execute(
             select(
                 func.count(Review.id),
-                func.avg(POSITIVE).filter(Review.rating.is_not(None)),
+                func.avg(POSITIVE),
                 func.avg(Sentiment.score),
             )
             .join(Trust)
@@ -71,7 +72,7 @@ def trend(session: Session, subject_id: int, first: date | None, last: date | No
         select(
             bucket,
             func.count(Review.id),
-            cast(func.avg(POSITIVE).filter(Review.rating.is_not(None)), Float),
+            cast(func.avg(POSITIVE), Float),
             func.avg(Sentiment.score),
             func.count().filter(Trust.tier == STRONG),
         )

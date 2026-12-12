@@ -44,3 +44,8 @@ class Item:
     @property
     def words(self) -> list[str]:
         return self.text.split()
+
+    @property
+    def typed_by_staff(self) -> bool:
+        """The wording is an agency's, so it says nothing about who sent it."""
+        return bool((self.meta or {}).get("typed_by_staff"))
