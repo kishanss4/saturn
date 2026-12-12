@@ -25,11 +25,15 @@ COMMA, SPACE = re.compile(r"[,;:]\s+|[，、；：]"), re.compile(r"\s+")
 REPEAT = re.compile(r"([^\w\s])\1+")
 
 
+def plain(text: str) -> str:
+    """Without links and Steam markup."""
+    return LINK.sub(" ", MARKUP.sub("", BLOCK.sub("\n", text)))
+
+
 def split(text: str) -> list[str]:
     """The sentences of one review, at most MOST, taken evenly from start to end."""
-    lines = LINK.sub(" ", MARKUP.sub("", BLOCK.sub("\n", text))).splitlines()
     found = []
-    for line in lines:
+    for line in plain(text).splitlines():
         if UNTICKED.match(line):
             continue  # the option the reviewer did not choose
         for sentence in END.split(EDGES.sub("", " ".join(line.split()))):
