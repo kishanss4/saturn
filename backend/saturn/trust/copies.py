@@ -3,8 +3,7 @@
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.sparse import csr_matrix
-from scipy.sparse.csgraph import connected_components
+from rapidfuzz.distance import LCSseq
 from sklearn.feature_extraction.text import TfidfVectorizer
 
 from saturn.trust.signals import COPIED, Item, Signal
@@ -13,6 +12,10 @@ MIN_WORDS = 8  # "great game, would recommend" is said independently by thousand
 MIN_CHARS = 40
 LONG_WORDS, LONG_CHARS = 20, 100  # shorter shared text needs a second kind of evidence
 SIMILARITY = 0.85
+# Longer texts are also compared word by word, in order. A script with swapped
+# words keeps its order. Among 10,000 real Steam reviews the closest pair of
+# independent writers shared 0.47 of their sequence (2026-12-12).
+CANDIDATE, SAME_ORDER = 0.15, 0.6
 BLOCK = 1000
 BOXES = "☐☑☒✅❎⬜🔲🔳"  # ticked-box templates: the same form, different answers
 
@@ -38,21 +41,30 @@ def find(items: list[Item]) -> tuple[list[Cluster], dict[int, tuple[int, Signal]
         analyzer="char_wb", ngram_range=(4, 5), sublinear_tf=True, dtype=np.float32
     ).fit_transform(" ".join(i.text.lower().split()) for i in pool)
 
-    rows, columns = [], []
+    words = [_sequence(i.text) if _at_least(i.text, LONG_WORDS, LONG_CHARS) else None for i in pool]
+    long = np.array([w is not None for w in words])
+    parent = list(range(len(pool)))
+
+    def root(n: int) -> int:
+        while parent[n] != n:
+            parent[n] = parent[parent[n]]
+            n = parent[n]
+        return n
+
     for start in range(0, matrix.shape[0], BLOCK):
         block = (matrix[start : start + BLOCK] @ matrix.T).tocoo()
-        close = (block.data >= SIMILARITY) & (block.row + start < block.col)
-        rows.extend(block.row[close] + start)
-        columns.extend(block.col[close])
-    if not rows:
-        return [], {}
-    size = len(pool)
-    graph = csr_matrix((np.ones(len(rows)), (rows, columns)), shape=(size, size))
-    _, membership = connected_components(graph, directed=False)
+        rows, columns, values = block.row + start, block.col, block.data
+        same = (values >= SIMILARITY) & (rows < columns)
+        for row, column in zip(rows[same].tolist(), columns[same].tolist(), strict=True):
+            parent[root(row)] = root(column)
+        maybe = (values >= CANDIDATE) & (values < SIMILARITY) & (rows < columns) & long[rows] & long[columns]
+        for row, column in zip(rows[maybe].tolist(), columns[maybe].tolist(), strict=True):
+            if root(row) != root(column) and _same_order(words[row], words[column]):
+                parent[root(row)] = root(column)
 
     groups: dict[int, list[Item]] = {}
-    for item, group in zip(pool, membership, strict=True):
-        groups.setdefault(int(group), []).append(item)
+    for index, item in enumerate(pool):
+        groups.setdefault(root(index), []).append(item)
 
     clusters, signals = [], {}
     for members in sorted(groups.values(), key=len, reverse=True):
@@ -74,6 +86,15 @@ def find(items: list[Item]) -> tuple[list[Cluster], dict[int, tuple[int, Signal]
         )
         signals.update({m.id: (cluster.number, signal) for m in members})
     return clusters, signals
+
+
+def _same_order(a: list[str], b: list[str]) -> bool:
+    return LCSseq.normalized_similarity(a, b, score_cutoff=SAME_ORDER) >= SAME_ORDER
+
+
+def _sequence(text: str) -> list[str]:
+    words = text.lower().split()
+    return words if len(words) >= LONG_WORDS else list(text.lower())
 
 
 def _comparable(text: str) -> bool:

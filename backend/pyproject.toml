@@ -18,6 +18,7 @@ dependencies = [
   "protego",
   "numpy",
   "scikit-learn",
+  "rapidfuzz",
 ]
 
 [project.optional-dependencies]
