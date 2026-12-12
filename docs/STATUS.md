@@ -9,12 +9,10 @@ Updated 2026-12-12. Read this first when picking the work up again.
 - Safety radar: reports of harm, official recalls, and complaints beside recall dates, all shown on the product page.
 - Red-team lab: copied and word-swapped campaigns were strongly flagged every time on five games. Reworded campaigns mostly got through.
 
-## In progress
+## Written but not wired in
 
-- Agent shield: notes in `docs/agents/04-agent-shield.md`. Not wired in.
-- Understanding (themes and questions): notes in `docs/agents/05-understanding.md`. Not wired in.
-
-Both are committed as they stood when the session ended, so their tests may fail. `hostile.py` had a pattern that took over two minutes on crafted text; it must be fixed before wiring in.
+- Agent shield (`docs/agents/04-agent-shield.md`): its 89 tests pass and the slow pattern is fixed. Detection is weak. It flags 76 of 78 known phrasings and none of 14,936 real reviews, but almost no reworded commands (2 of 60). Decide first whether review quotes should be off by default for AI agents; the agent that built it suggests they should.
+- Understanding (`docs/agents/05-understanding.md`): themes, questions and change detection are written. `test_themes.py` last finished with 4 failures. The cause was fixed but the rerun timed out, so run it first. Then raise `NEAR` in `ask.py` to 0.55 and time about 5,000 reviews against the 3-minute target.
 
 ## Next
 
