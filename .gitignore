@@ -1,0 +1,23 @@
+# secrets and local config
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# node
+node_modules/
+dist/
+
+# local data
+var/
+*.log
