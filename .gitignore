@@ -2,7 +2,6 @@
 .env
 .env.*
 !.env.example
-.claude/settings.local.json
 
 # python
 __pycache__/
@@ -21,3 +20,6 @@ dist/
 # local data
 var/
 *.log
+
+# Claude Code settings and skills, kept local
+.claude/
