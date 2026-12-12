@@ -1,0 +1,52 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { Link, NavLink, Outlet, RouterProvider, ScrollRestoration, createBrowserRouter } from "react-router-dom";
+import { CheckText } from "./CheckText";
+import { Home } from "./Home";
+import { Product } from "./Product";
+import { Reviewer } from "./Reviewer";
+import "./styles.css";
+
+function Layout() {
+  const tab = ({ isActive }: { isActive: boolean }) =>
+    isActive ? "underline decoration-2 underline-offset-8" : "text-muted hover:text-ink";
+  return (
+    <div className="night flex min-h-screen flex-col">
+      <nav className="wrap relative z-20 flex flex-wrap items-center gap-x-7 gap-y-2 py-5">
+        <Link to="/" className="title mr-auto text-lg !tracking-normal">Saturn</Link>
+        <NavLink to="/" end className={tab}>Products</NavLink>
+        <NavLink to="/check" className={tab}>Check one review</NavLink>
+      </nav>
+      <main className="flex flex-1 flex-col"><Outlet /></main>
+      <ScrollRestoration />
+    </div>
+  );
+}
+
+const NotFound = () => (
+  <p className="wrap py-16">This page does not exist. <Link className="link" to="/">Go to products</Link></p>
+);
+
+const router = createBrowserRouter([
+  {
+    element: <Layout />,
+    children: [
+      { path: "/", element: <Home /> },
+      { path: "/products/:id", element: <Product /> },
+      { path: "/reviewers/:hash", element: <Reviewer /> },
+      { path: "/check", element: <CheckText /> },
+      { path: "*", element: <NotFound /> },
+    ],
+  },
+]);
+
+const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <QueryClientProvider client={client}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  </StrictMode>,
+);

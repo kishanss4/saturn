@@ -1,0 +1,79 @@
+export type Tier = "clear" | "some" | "strong";
+export type Mood = "positive" | "neutral" | "negative";
+export type Unit = "day" | "week" | "month";
+
+export interface Signal { code: string; family: string; weight: number; detail: string }
+export interface Run {
+  id: number; subject_id: number; status: "queued" | "running" | "done" | "failed"; stage: string;
+  requested: number; fetched: number; added: number; done: number; total: number; error: string | null;
+}
+export interface SubjectSummary {
+  id: number; source: string; source_label: string; name: string; url: string | null;
+  image_url: string | null; platform_totals: { positive?: number; negative?: number };
+  reviews?: number; positive_share?: number | null;
+}
+export interface Point {
+  date: string; count: number; positive_share: number | null; sentiment: number | null; flagged: number;
+}
+export interface Surge {
+  day: string; count: number; usual: number; direction: "positive" | "negative" | "mixed";
+  positive_share: number | null;
+}
+export interface Cluster { number: number; reviews: number[]; authors: number; hours: number | null; sample: string }
+export interface SubjectDetail extends SubjectSummary {
+  run: Run | null;
+  overview: {
+    total: number; first: string | null; last: string | null;
+    positive_share: number | null; mean_sentiment: number | null;
+    trusted: { total: number; positive_share: number | null; mean_sentiment: number | null };
+    sentiment: Partial<Record<Mood, number>>; tiers: Partial<Record<Tier, number>>;
+    languages: { language: string; count: number }[];
+    trend: { unit: Unit; points: Point[] };
+  };
+  trust: { clusters?: Cluster[]; surges?: Surge[]; signals?: Record<string, number>; ai_checked?: number };
+}
+export interface Review {
+  id: number; text: string; rating: number | null; language: string | null; written_at: string | null;
+  reviewer: string | null; meta: Record<string, number | boolean | null>;
+  sentiment: { label: Mood; score: number; confidence: number } | null;
+  trust: { risk: number; tier: Tier; signals: Signal[]; cluster: number | null; ai_checked: boolean } | null;
+}
+export interface ReviewPage { total: number; page: number; size: number; items: Review[] }
+export interface Found {
+  source: string; source_label: string; external_id: string; name: string; url: string; image_url: string | null;
+}
+export interface ReviewerProfile {
+  reviewer: string; platform_reviews: number | null; collected: number; products: number; flagged: number;
+  reviews: (Review & { subject: { id: number; name: string } })[];
+}
+export interface CheckResult {
+  sentiment: { label: Mood; score: number; confidence: number };
+  risk: number; tier: Tier; signals: Signal[]; ai_checked: boolean; ai_skip_reason: string | null;
+}
+export interface Check { id: number; done: boolean; result: CheckResult | null; error: string | null }
+
+const UNREACHABLE = "Can't reach the Saturn server. Check that it is running.";
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, init);
+  } catch {
+    throw new Error(UNREACHABLE);
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    const detail = typeof body?.detail === "string" ? body.detail : null;
+    if (!detail && [502, 504].includes(response.status)) throw new Error(UNREACHABLE);
+    throw new Error(detail ?? `The server could not handle that (error ${response.status}).`);
+  }
+  return response.json();
+}
+
+export const get = <T,>(path: string) => request<T>(path);
+export const post = <T,>(path: string, body: unknown) =>
+  request<T>(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
