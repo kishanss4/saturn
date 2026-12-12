@@ -70,7 +70,7 @@ def find(items: list[Item]) -> tuple[list[Cluster], dict[int, tuple[int, Signal]
     for members in sorted(groups.values(), key=len, reverse=True):
         # One person repeating themselves is not a group.
         authors = len({m.author for m in members}) if all(m.author for m in members) else None
-        if authors == 1:
+        if len(members) < 2 or authors == 1:
             continue
         times = sorted(m.written_at for m in members if m.written_at)
         hours = (times[-1] - times[0]).total_seconds() / 3600 if len(times) > 1 else None

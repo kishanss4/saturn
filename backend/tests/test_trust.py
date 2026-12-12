@@ -76,6 +76,11 @@ def test_copies_without_account_names_are_never_strong():
     assert {v.tier for v in engine.assess(items).verdicts.values()} == {"some"}
 
 
+def test_a_lone_review_without_an_account_name_is_not_a_copy():
+    other = "The battery died after a month and nobody answered my emails about it"
+    assert copies.find([Item(1, PITCH), Item(2, other)]) == ([], {})
+
+
 def test_reports_typed_by_agency_staff_are_not_copies():
     form = (
         "The contact owns a 2022 Tesla Model 3. The contact stated while driving {} MPH, the vehicle "

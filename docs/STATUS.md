@@ -16,7 +16,7 @@ Updated 2026-12-12. Read this first when picking the work up again.
 
 ## Next
 
-1. Check the latest live run: the 2022 Tesla Model 3 should no longer show 12 strongly flagged phone complaints. Also check an uploaded file and a captured page.
+1. Run the 2022 Tesla Model 3 again ("Get new complaints" on its page). Its stored flags are wrong: they were made while a bug counted every unnamed writer as a copy of themselves. The bug is fixed and tested, but not yet confirmed on live data. Run any file or captured page added on 2026-12-12 again too. Then run the full test suite, because only the trust tests were run after this fix.
 2. Finish and wire in the shield and understanding, from their "Integration needed" sections.
 3. Build campaigns, case files and alerts (`docs/lld/06-campaigns-cases-watches.md`). Campaigns should catch reworded copies.
 4. Run the lab again on `trust-3`; add hazard and agent-command attacks.
