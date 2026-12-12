@@ -56,8 +56,8 @@ def main(wanted: list[int]) -> None:
             )
             print(f"\n{subject.name}: {len(items)} reviews over {(end - start).days} days")
             print(
-                f"{'text':9} {'timing':6} {'accounts':10} {'size':>5} {'some+':>6} {'strong':>6} {'harmed':>7}"
-                f"  score before > attacked > defended"
+                f"{'text':9} {'timing':6} {'accounts':10} {'size':>5} {'some+':>6} {'strong':>6} "
+                f"{'harmed':>7}  score before > attacked > defended"
             )
             for r in results:
                 print(
@@ -66,8 +66,8 @@ def main(wanted: list[int]) -> None:
                     f"{r.score_attacked:.1%} > {r.score_defended:.1%}",
                     flush=True,
                 )
-    OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(json.dumps({"version": score.VERSION, "products": products}, indent=1), encoding="utf8")
+            OUT.parent.mkdir(exist_ok=True)
+            OUT.write_text(json.dumps({"version": score.VERSION, "products": products}, indent=1), "utf8")
 
 
 if __name__ == "__main__":

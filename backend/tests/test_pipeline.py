@@ -51,7 +51,7 @@ def make_reviews() -> list[RawReview]:
 
 
 class FakeSteam:
-    name, label, continuous = "steam", "Steam", True
+    name, label, kind, continuous = "steam", "Steam", "reviews", True
     reviews: list[RawReview] = []
 
     def match(self, query):
@@ -168,7 +168,7 @@ def test_reviewer_page(client, session, steam):
 
 
 def test_bad_input(client, session, steam):
-    assert client.post("/api/analyses", json={"query": "https://example.com"}).status_code == 422
+    assert client.post("/api/analyses", json={"query": "a kettle"}).status_code == 422
     assert client.post("/api/analyses", json={"query": " "}).status_code == 422
     assert client.get("/api/subjects/999").status_code == 404
 

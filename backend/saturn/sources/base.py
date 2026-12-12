@@ -46,6 +46,7 @@ class Source(Protocol):
     label: str
     # Newest first without gaps, so the days between the oldest review and now are fully known.
     continuous: bool
+    kind: str  # "reviews", or "complaints" when people only write to report a problem
 
     def match(self, query: str) -> str | None:
         """Return the product id if `query` is a link or id this source understands."""

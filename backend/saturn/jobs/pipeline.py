@@ -1,16 +1,16 @@
 """Collect a product's reviews, then analyse them."""
 
 import gzip
-from dataclasses import asdict
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from saturn.analysis import sentiment
 from saturn.db.models import RawPage, Review, Run, Sentiment, Trust, now
+from saturn.jobs.reviews import save
+from saturn.safety import store as safety
 from saturn.scraping.fetcher import Fetcher, SourceError
-from saturn.sources.base import RawReview
 from saturn.sources.registry import SOURCES
 from saturn.trust import ai_text, engine
 from saturn.trust.signals import Item
@@ -20,8 +20,9 @@ CHUNK = 1000
 
 def execute(session: Session, run: Run) -> None:
     run.status, run.error = "running", None
-    _stage(session, run, "collecting", run.requested)
-    collect(session, run)
+    if run.requested:  # reviews the user sent us are already stored
+        _stage(session, run, "collecting", run.requested)
+        collect(session, run)
     analyse(session, run)
     run.status, run.stage, run.finished_at = "done", "done", now()
     session.commit()
@@ -44,32 +45,6 @@ def collect(session: Session, run: Run) -> None:
             _progress(session, run, run.fetched)
     if not run.fetched:
         raise SourceError(f"{source.label} returned no reviews for this product.")
-
-
-def save(session: Session, subject_id: int, reviews: list[RawReview]) -> int:
-    """Add new reviews and update edited ones. Returns how many are new."""
-    rows = {r.external_id: {"subject_id": subject_id, **asdict(r)} for r in reviews if r.body}
-    if not rows:
-        return 0
-    stored = session.execute(
-        select(Review.external_id, Review.id, Review.body).where(
-            Review.subject_id == subject_id, Review.external_id.in_(rows)
-        )
-    ).all()
-    rewritten = [key for external_id, key, body in stored if body != rows[external_id]["body"]]
-    for table in (Sentiment, Trust):
-        session.execute(delete(table).where(table.review_id.in_(rewritten)))
-
-    statement = insert(Review).values(list(rows.values()))
-    fields = {name: statement.excluded[name] for name in ("rating", "title", "body", "language", "meta")}
-    session.execute(
-        statement.on_conflict_do_update(
-            index_elements=["subject_id", "external_id"],
-            set_=fields,
-            where=or_(*(getattr(Review, name).is_distinct_from(new) for name, new in fields.items())),
-        )
-    )
-    return len(rows) - len(stored)
 
 
 def analyse(session: Session, run: Run) -> None:
@@ -154,6 +129,10 @@ def assess_trust(session: Session, run: Run) -> None:
     )
     subject.trust_summary = report.summary
     _progress(session, run, len(items))
+
+    _stage(session, run, "safety", 0)
+    safety.assess(session, subject, items)
+    session.commit()
 
 
 def _item(review: Review, feeling: Sentiment) -> Item:

@@ -1,11 +1,21 @@
 import asyncio
+import hmac
 import json
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
+from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, BeforeValidator, Field, StringConstraints
+from pydantic import (
+    Base64Bytes,
+    BaseModel,
+    BeforeValidator,
+    Field,
+    StringConstraints,
+    ValidationError,
+)
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload
@@ -14,13 +24,18 @@ from starlette.concurrency import run_in_threadpool
 from saturn.config import ROOT, settings
 from saturn.db.models import Review, Run, Sentiment, Subject, TextCheck, Trust
 from saturn.db.session import get_session, open_session
+from saturn.extract.files import read_file
 from saturn.insights import overview
 from saturn.jobs import queue
+from saturn.jobs.reviews import save
+from saturn.safety import store as safety
 from saturn.scraping.fetcher import Fetcher, SourceError
 from saturn.sources import registry
-from saturn.sources.base import clean
+from saturn.sources.base import Found, RawReview, Source, clean
+from saturn.sources.webpage import extract_capture
 
 ACTIVE = ("queued", "running")
+MAX_UPLOAD = 8 * 1024 * 1024
 
 
 @asynccontextmanager
@@ -31,6 +46,8 @@ async def lifespan(_: FastAPI):
 
 
 api = FastAPI(title="SATURN", lifespan=lifespan)
+# Without this, a web page could point its own domain at this machine and read the answers.
+api.add_middleware(TrustedHostMiddleware, allowed_hosts=settings().allowed_hosts)
 Db = Annotated[Session, Depends(get_session)]
 
 
@@ -72,35 +89,32 @@ def health(session: Db):
 
 @api.get("/api/search")
 def search(q: Annotated[str, Query(min_length=2, max_length=100)]):
+    found, errors = [], []
     with Fetcher() as fetcher:
-        try:
-            return [
-                {"source": source.name, "source_label": source.label, **item.__dict__}
-                for source in registry.SOURCES.values()
-                for item in source.search(fetcher, q)[:8]
-            ]
-        except SourceError as error:
-            raise HTTPException(502, str(error)) from error
+        for source in registry.SOURCES.values():
+            try:
+                items = source.search(fetcher, q)[:8]
+            except SourceError as error:
+                errors.append(str(error))
+                continue
+            found += [{"source": source.name, "source_label": source.label, **i.__dict__} for i in items]
+    if errors and not found:
+        raise HTTPException(502, " ".join(errors))
+    return found
 
 
 @api.post("/api/analyses", status_code=202)
 def start(request: AnalysisRequest, session: Db):
     matched = registry.match(request.query)
     if not matched:
-        raise HTTPException(422, "Paste a Steam store link, or search for a game and pick it from the list.")
+        raise HTTPException(422, "Paste the full link of a product page, or search and pick from the list.")
     source, external_id = matched
     with Fetcher() as fetcher:
         try:
             info = source.lookup(fetcher, external_id)
         except SourceError as error:
             raise HTTPException(502, str(error)) from error
-    details = {"name": info.name, "url": info.url, "image_url": info.image_url}
-    subject_id = session.scalar(
-        insert(Subject)
-        .values(source=source.name, external_id=external_id, platform_totals={}, trust_summary={}, **details)
-        .on_conflict_do_update(index_elements=["source", "external_id"], set_=details)
-        .returning(Subject.id)
-    )
+    subject_id = save_subject(session, source, external_id, info)
     # The upsert holds a row lock, so two requests cannot both see "no active run".
     run = session.scalar(select(Run).where(Run.subject_id == subject_id, Run.status.in_(ACTIVE)))
     if run:
@@ -111,6 +125,84 @@ def start(request: AnalysisRequest, session: Db):
     session.flush()
     defer(session, queue.run_analysis, run_id=run.id)
     return run_view(run)
+
+
+def save_subject(session: Session, source: Source, external_id: str, info: Found) -> int:
+    details = {"name": info.name, "url": info.url, "image_url": info.image_url}
+    return session.scalar(
+        insert(Subject)
+        .values(
+            source=source.name,
+            external_id=external_id,
+            kind=source.kind,
+            product_kind=registry.product_kind(source.name, info.url),
+            platform_totals={},
+            trust_summary={},
+            **details,
+        )
+        .on_conflict_do_update(index_elements=["source", "external_id"], set_=details)
+        .returning(Subject.id)
+    )
+
+
+class Capture(BaseModel):
+    url: Annotated[CleanText, StringConstraints(min_length=1, max_length=2000)]
+    html: str
+
+
+class Upload(BaseModel):
+    name: Annotated[CleanText, StringConstraints(min_length=1, max_length=255)]
+    content: Base64Bytes
+
+
+def limited(model: type[BaseModel]):
+    """Read a JSON body of a limited size. FastAPI itself would load any size into memory."""
+
+    async def read(request: Request) -> BaseModel:
+        if request.headers.get("content-type", "").split(";")[0] != "application/json":
+            raise HTTPException(415, "Send JSON.")
+        body = bytearray()
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > MAX_UPLOAD:
+                raise HTTPException(413, "That is over the 8 MB limit.")
+        try:
+            return await run_in_threadpool(model.model_validate_json, bytes(body))
+        except ValidationError as error:
+            raise HTTPException(422, "The request is not in the expected format.") from error
+
+    return Depends(read)
+
+
+def capture_allowed(x_saturn_token: Annotated[str, Header()] = "") -> None:
+    token = settings().capture_token
+    if not token or not hmac.compare_digest(token.encode(), x_saturn_token.encode()):
+        raise HTTPException(401, "The token is missing or wrong.")
+
+
+@api.post("/api/captures", status_code=202, dependencies=[Depends(capture_allowed)])
+def capture(session: Db, page: Capture = limited(Capture)):  # noqa: B008
+    """A page the user is reading, sent by the browser extension. Only its reviews are kept."""
+    return receive(session, "capture", lambda: extract_capture(page.html, page.url))
+
+
+@api.post("/api/files", status_code=202)
+def upload(session: Db, file: Upload = limited(Upload)):  # noqa: B008
+    return receive(session, "file", lambda: read_file(file.name, file.content))
+
+
+def receive(session: Session, source: str, read: Callable[[], tuple[Found, list[RawReview]]]) -> dict:
+    try:
+        info, reviews = read()
+    except SourceError as error:
+        raise HTTPException(422, str(error)) from error
+    subject_id = save_subject(session, registry.SOURCES[source], info.external_id, info)
+    added = save(session, subject_id, reviews)
+    run = Run(subject_id=subject_id, requested=0, fetched=len(reviews), added=added)
+    session.add(run)
+    session.flush()
+    defer(session, queue.run_analysis, run_id=run.id)
+    return {"name": info.name, "found": len(reviews), "added": added, "subject_id": subject_id}
 
 
 @api.get("/api/runs/{run_id}")
@@ -178,7 +270,7 @@ def subjects(session: Db):
 
 
 def subject_view(subject: Subject) -> dict:
-    fields = ("id", "source", "name", "url", "image_url", "platform_totals")
+    fields = ("id", "source", "kind", "name", "url", "image_url", "platform_totals")
     return {
         **{name: getattr(subject, name) for name in fields},
         "source_label": registry.SOURCES[subject.source].label,
@@ -195,6 +287,11 @@ def subject_overview(subject_id: int, session: Db):
         "overview": overview.build(session, subject),
         "trust": subject.trust_summary,
     }
+
+
+@api.get("/api/subjects/{subject_id}/safety")
+def safety_report(subject_id: int, session: Db):
+    return safety.report(session, found(session, Subject, subject_id))
 
 
 @api.get("/api/subjects/{subject_id}/ring")

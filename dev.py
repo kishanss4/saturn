@@ -52,6 +52,12 @@ def password() -> str:
     sys.exit(".env has no DATABASE_URL.")
 
 
+def add_missing_settings() -> None:
+    if "CAPTURE_TOKEN=" not in ENV.read_text(encoding="utf8"):
+        with ENV.open("a", encoding="utf8") as file:
+            file.write(f"CAPTURE_TOKEN={secrets.token_urlsafe(24)}\n")
+
+
 def start_database() -> None:
     if not ENV.exists():
         if DATA.exists():
@@ -62,6 +68,7 @@ def start_database() -> None:
             "DEVICE=auto\n",
             encoding="utf8",
         )
+    add_missing_settings()
     if not (DATA / "PG_VERSION").exists():
         DATA.parent.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory() as folder:

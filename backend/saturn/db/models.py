@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import (
     BigInteger,
@@ -51,6 +51,11 @@ class Subject(Base):
     platform_totals: Mapped[dict] = mapped_column(default=dict)
     # Product-level trust findings: surges, clusters, what could not be checked.
     trust_summary: Mapped[dict] = mapped_column(default=dict)
+    # "physical", "software" or "media": decides which hazards make sense.
+    product_kind: Mapped[str] = mapped_column(String(16), default="physical", server_default="physical")
+    safety_checked_at: Mapped[datetime | None]
+    safety_error: Mapped[str | None] = mapped_column(Text)
+    safety_unread: Mapped[int] = mapped_column(default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
@@ -139,6 +144,39 @@ class Trust(Base):
     cluster: Mapped[int | None]
 
     review: Mapped[Review] = relationship(back_populates="trust")
+
+
+class HazardReport(Base):
+    """The sentence in which one review reports physical harm, or a risk of it."""
+
+    __tablename__ = "hazards"
+    __table_args__ = (UniqueConstraint("review_id", "category"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    review_id: Mapped[int] = mapped_column(ForeignKey("reviews.id", ondelete="CASCADE"))
+    category: Mapped[str] = mapped_column(String(16))
+    sentence: Mapped[str] = mapped_column(Text)
+    score: Mapped[float]
+    version: Mapped[str] = mapped_column(String(32))
+
+
+class OfficialRecord(Base):
+    """A recall published by an authority."""
+
+    __tablename__ = "official_records"
+    __table_args__ = (UniqueConstraint("subject_id", "authority", "record_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"))
+    authority: Mapped[str] = mapped_column(String(16))
+    record_id: Mapped[str] = mapped_column(String(32))
+    published: Mapped[date]
+    title: Mapped[str] = mapped_column(Text)
+    summary: Mapped[str] = mapped_column(Text)
+    categories: Mapped[list]
+    url: Mapped[str] = mapped_column(Text)
+    match: Mapped[str] = mapped_column(String(16))
+    component: Mapped[str | None] = mapped_column(Text)
 
 
 class TextCheck(Base):

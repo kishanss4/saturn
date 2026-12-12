@@ -128,8 +128,10 @@ def sentences(text: str) -> list[str]:
 @lru_cache
 def _classifier():
     from saturn.analysis.classifier import Classifier  # loads torch
+    from saturn.analysis.device import model_lock
 
-    return Classifier(MODEL, REVISION)
+    with model_lock:  # `predict` takes it per batch, so other checks can run in between
+        return Classifier(MODEL, REVISION)
 
 
 def entailment(texts: list[str], claims: tuple[str, ...] = CLAIMS) -> list[float]:

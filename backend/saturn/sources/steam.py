@@ -26,6 +26,7 @@ class Steam:
     name = "steam"
     label = "Steam"
     continuous = True
+    kind = "reviews"
 
     def __init__(self, sleep=time.sleep):
         self._sleep = sleep

@@ -14,13 +14,11 @@ Scope: `docs/lld/02-safety-radar.md`. New files only: `backend/saturn/safety/`, 
 
 - `research/data/hazard_sentences.jsonl`: 192 labelled sentences, split in half.
 
-Still to do: model choice and threshold, test-half result.
-
 ## Checked
 
 ```
 $ ../.venv/Scripts/python -m pytest tests/test_support.py tests/test_records.py tests/test_hazards.py -q
-61 passed in 6.76s
+61 passed in 6.76s      (before the model choice)
 $ ../.venv/Scripts/ruff check saturn/safety
 All checks passed!
 ```
@@ -41,7 +39,45 @@ Samsung Galaxy Note7 smartphone: 2 possible matches (16266 and 17011, both fire)
 
 ## Benchmark
 
-In progress. On the development half the smallest model (MiniLMv2-L6, 428 MB) is too weak: its best recall at 0.85 precision or better is 0.28. Trying mDeBERTa-v3-base (558 MB, MIT).
+192 sentences in `research/data/hazard_sentences.jsonl`, each containing a hazard word: 98 harmful and 49 harmless from NHTSA complaints about ten vehicles, 2 harmful and 43 harmless from Steam reviews. I labelled them by reading each one, and nobody checked my labels. They are split in half by label and source.
+
+Harmful means the sentence says people were hurt, endangered, or could be. Harmless covers figures of speech, game content, purely mechanical faults, and "there were no injuries".
+
+Development half (50 harmful, 47 harmless), best recall with precision of at least 0.85:
+
+| Model and claim | Recall | Precision |
+|---|---|---|
+| MiniLMv2-L6, the claim in the LLD | 0.22 | 0.92 |
+| MiniLMv2-L6, "Something dangerous happened." | 0.56 | 0.88 |
+| MiniLMv2-L6, best of three claims, threshold 0.70 | 0.62 | 0.94 |
+| mDeBERTa-v3-base (558 MB), best single claim | 0.40 | 0.87 |
+| mDeBERTa-v3-base, best of the same three claims | 0.38 | 0.86 |
+
+mDeBERTa figures are in full precision, because its model card says it does not support half precision; half precision gave about the same. It is larger, slower and worse here, so it is not used.
+
+Chosen on that half: MiniLMv2-L6 (428 MB, MIT), three claims, threshold 0.70.
+
+**Test half, run once with those settings: the 0.85 precision target is missed.**
+
+```
+$ HF_HUB_OFFLINE=1 PYTHONPATH=. ../.venv/Scripts/python ../research/hazard_benchmark.py --test
+test: 50 harmful, 24 harmless from NHTSA, 21 harmless from Steam
+all    precision 0.79 (27/34), recall 0.54 (27/50)
+NHTSA  precision 0.93 (27/29), recall 0.55 (27/49)
+harmless Steam sentences accepted: 5/21
+```
+
+- Precision 0.79 comes from 34 accepted sentences, so the 95% interval is about 0.63 to 0.90. Development precision was 0.94, so part of that was fitting to the half it was chosen on.
+- Five of the seven mistakes are Steam sentences. In the app, games keep only the seizure category, so most sentences like these never reach the model. That makes the app's mix easier than this test, but it does not turn the miss into a pass.
+- About half of harmful sentences are missed. Absence of a hazard must never be worded as "safe".
+- The threshold was not changed after this run. The test half is now used: any new model, wording or threshold needs newly labelled sentences.
+
+**What the app should do**
+
+1. Show hazard sentences as "reports to read", with the sentence itself, and never a bare count or a warning badge for `single`.
+2. Say "SATURN's check misses about half of such reports and some it shows are not hazards" beside the panel.
+3. Keep using the form flags for vehicles. They do not depend on the model.
+4. Next improvement: a small classifier on sentence embeddings, trained on all 192 sentences and tested on a newly labelled set that includes ordinary consumer products, which this set lacks.
 
 ## Integration needed
 

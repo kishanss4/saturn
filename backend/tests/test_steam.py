@@ -51,8 +51,20 @@ def reply(ids: list[str], cursor: str = "next") -> dict:
     ],
 )
 def test_match(query, expected):
+    assert Steam().match(query) == expected
+
+
+@pytest.mark.parametrize(
+    ("query", "source"),
+    [
+        ("https://store.steampowered.com/app/620/", "steam"),
+        ("https://store.steampowered.com.evil.example/app/620", "web"),
+        ("portal 2", None),
+    ],
+)
+def test_registry_picks_the_source(query, source):
     found = registry.match(query)
-    assert (found[1] if found else None) == expected
+    assert (found[0].name if found else None) == source
 
 
 def test_parse_and_no_steam_id_survives():

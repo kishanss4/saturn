@@ -5,6 +5,8 @@ import pytest
 # Set before saturn.config is read, so tests never touch a developer's data.
 TEST_DATABASE = os.environ.get("TEST_DATABASE_URL")
 os.environ["AUTHOR_HASH_KEY"] = "test-key"
+os.environ["CAPTURE_TOKEN"] = "test-token"
+os.environ["ALLOWED_HOSTS"] = '["testserver"]'
 os.environ["DATABASE_URL"] = TEST_DATABASE or "postgresql+psycopg://unused:unused@127.0.0.1:1/unused"
 
 

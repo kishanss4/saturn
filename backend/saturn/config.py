@@ -12,6 +12,8 @@ class Settings(BaseSettings):
 
     database_url: str
     author_hash_key: str
+    capture_token: str = ""  # empty: the browser extension cannot send pages
+    allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
     device: str = "auto"
     model_dir: Path = ROOT / "var" / "models"
     user_agent: str = "review-analytics/0.2 (automated; honours robots.txt)"

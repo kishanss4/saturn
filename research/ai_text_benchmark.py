@@ -59,8 +59,8 @@ def steam_before_chatgpt(apps: list[int], pages: int = 5) -> list[str]:
 def public_set(repo: str, limit: int = 3000) -> tuple[list[str], np.ndarray]:
     files = [f for f in HfApi().list_repo_files(repo, repo_type="dataset")
              if f.endswith(".parquet") and "test" in f]
-    rows = [r for f in files
-            for r in pq.read_table(hf_hub_download(repo, f, repo_type="dataset", cache_dir=CACHE)).to_pylist()]
+    paths = [hf_hub_download(repo, f, repo_type="dataset", cache_dir=CACHE) for f in files]
+    rows = [r for path in paths for r in pq.read_table(path).to_pylist()]
     rows = [rows[i] for i in np.random.default_rng(0).permutation(len(rows))[:limit]]
     return [r["text_"] for r in rows], np.array([r["label"] == "CG" for r in rows])
 
