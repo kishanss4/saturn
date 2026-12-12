@@ -1,68 +1,68 @@
-# SATURN - Sentiment Analysis for User Review on Network
+# SATURN
 
-**SATURN** is a sentiment analysis project designed to analyze user reviews on a network, providing an accurate sentiment (positive, negative, or neutral) based on the text input. The tool leverages natural language processing (NLP) with Python's Flask framework and NLTK for text processing.
+**Sentiment Analysis, Trust and Understanding for Review Networks**
 
-## Objectives
-- **Analyze User Reviews**: Automatically analyze user reviews to determine the overall sentiment (Positive, Negative, or Neutral).
-- **Provide Real-time Sentiment Analysis**: Users can input text to get immediate sentiment feedback.
-- **Flask-based Web Application**: The project is built using Flask, making it easy to run as a web app.
-- **Use of NLTK**: Natural Language Toolkit (NLTK) is used for processing and analyzing textual data.
+SATURN collects public reviews of a product, measures how people feel, and shows which reviews look copied, promotional or coordinated, with the evidence for each.
 
-## Project Overview
-The SATURN project consists of:
-1. **app.py**: The main Python script running the Flask app and sentiment analysis logic.
-2. **templates/index.html**: The HTML template for the user interface.
-3. **requirements.txt**: Contains the required Python packages for the project.
-4. **README.md**: This file with detailed instructions for setup and usage.
+Version 2 is being built on this branch. Today it covers Steam games. More sources are planned in [docs/PLAN.md](docs/PLAN.md).
 
-## Installation Guide
+## What it does
 
-To get started with the project, follow these steps:
+- **Collects** up to 5,000 of the latest reviews from Valve's official API. No key is needed.
+- **Reads sentiment** with a multilingual model, on your GPU if you have one.
+- **Checks trust** in six ways: text, copied text, reviewer activity, timing, rating against words, and AI-like wording. See [docs/TRUST.md](docs/TRUST.md).
+- **Shows its work.** Every number on the page opens the reviews behind it.
 
-### Step 1: Clone the repository
-To download the project to your local machine, clone the repository using the following command:
+Trust flags are reasons to look closer. They are not proof that a review is fake.
+
+## Set up
+
+You need Python 3.12 or newer, Node.js 22 and PostgreSQL (on Windows: `scoop install postgresql`).
 
 ```bash
-git clone https://github.com/kishanss04/sentiment-analysis.git
-```
-### Step 2: Folder Structure
-Once you’ve cloned the repository, you’ll see the following folder structure:
+python -m venv .venv
+.venv\Scripts\activate          # macOS and Linux: source .venv/bin/activate
 
-```bash
-sentiment-analysis/
-├── app.py                 # Main application script
-├── requirements.txt       # Python dependencies
-├── README.md              # Project documentation
-└── templates/
-    └── index.html         # HTML template for the web interface
-``` 
-### Step 3: Install Prerequisites
-To run this project, you'll need to install the required Python packages. Open Command Prompt (Windows) or Terminal (Mac/Linux) and run the following commands:
+# NVIDIA GPU:
+pip install torch --index-url https://download.pytorch.org/whl/cu126
+# No GPU:
+pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-```bash
-pip install Flask
-pip install nltk
-```
-### Step 4: Run the Application
-Once the dependencies are installed, navigate to the project directory where the app.py file is located:
-
-```bash
-cd sentiment-analysis
+pip install -e "backend[models,dev]"
 ```
 
-Now, run the Flask application using the following command:
+## Run
 
 ```bash
-python app.py
+python dev.py up
 ```
-This will start the web application. You can now access the sentiment analysis tool in your browser by visiting http://127.0.0.1:5000/
 
-## Troubleshooting
-If you encounter any issues while running the project, feel free to leave a comment on the GitHub repository, or you can contact me directly at:
+Open http://127.0.0.1:5173. The first run creates a private database in `var/`, and the first analysis downloads the models (about 1 GB).
 
-Email: kishanss1804@gmail.com
-GitHub: kishanss04
+| Command | What it does |
+|---|---|
+| `python dev.py up` | Starts the database, API, worker and website |
+| `python dev.py test` | Runs the linter and the tests |
+| `python dev.py stop` | Stops the database |
 
-## License
-This project is licensed under the MIT License.
+There are no user accounts yet, so SATURN only listens on your own machine. Do not put it on the internet as it is.
 
+## Layout
+
+```
+backend/saturn/
+  sources/     where reviews come from, one file per site
+  scraping/    HTTP client with pacing and retries
+  analysis/    sentiment models
+  trust/       the trust checks and how they combine
+  insights/    the numbers behind the product page
+  jobs/        the background pipeline
+  api/         web API
+frontend/src/  the website
+research/      model benchmarks
+docs/          plan and design notes
+```
+
+## Licence
+
+MIT

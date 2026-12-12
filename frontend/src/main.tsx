@@ -14,7 +14,10 @@ function Layout() {
   return (
     <div className="night flex min-h-screen flex-col">
       <nav className="wrap relative z-20 flex flex-wrap items-center gap-x-7 gap-y-2 py-5">
-        <Link to="/" className="title mr-auto text-lg !tracking-normal">Saturn</Link>
+        <Link to="/" className="mr-auto flex items-baseline gap-4">
+          <span className="title text-lg !tracking-normal">SATURN</span>
+          <span className="hidden text-sm text-muted lg:inline">Sentiment Analysis, Trust and Understanding for Review Networks</span>
+        </Link>
         <NavLink to="/" end className={tab}>Products</NavLink>
         <NavLink to="/check" className={tab}>Check one review</NavLink>
       </nav>

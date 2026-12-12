@@ -1,8 +1,8 @@
 # SATURN
 
-Collects public reviews and analyses them in depth. The roadmap, architecture and source decisions are in `docs/PLAN.md`; read it before starting a phase.
+Sentiment Analysis, Trust and Understanding for Review Networks. Collects public reviews and analyses them in depth. The roadmap, architecture and source decisions are in `docs/PLAN.md`; read it before starting a phase.
 
-The Flask app in the root (`app.py`, `templates/`) is the old version and is replaced in Phase 0 and 1.
+`backend/` is the API, worker and analysis. `frontend/` is the website. `python dev.py up` runs everything, `python dev.py test` checks it. The trust engine is explained in `docs/TRUST.md`.
 
 ## Rules
 
@@ -15,7 +15,7 @@ The Flask app in the root (`app.py`, `templates/`) is the old version and is rep
 
 ## Environment
 
-Windows 11, Python 3.13, Node 22, GTX 1650 with 4 GB. No Docker or PostgreSQL installed as of 2026-12-12.
+Windows 11, Python 3.13, Node 22, GTX 1650 with 4 GB. PostgreSQL 19 from Scoop; `dev.py` runs a private cluster on port 54329. No Docker.
 
 ## Workflow
 

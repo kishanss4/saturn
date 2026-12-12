@@ -1,0 +1,50 @@
+[project]
+name = "saturn"
+version = "0.2.0"
+description = "Collects public reviews and analyses sentiment and authenticity"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]",
+  "python-multipart",
+  "pydantic-settings",
+  "sqlalchemy>=2.1",
+  "psycopg[binary,pool]",
+  "alembic",
+  "procrastinate>=3.12",
+  "httpx",
+  "beautifulsoup4",
+  "lxml",
+  "protego",
+  "numpy",
+  "scikit-learn",
+]
+
+[project.optional-dependencies]
+# torch is installed separately so each machine can pick its CPU or GPU build
+models = ["torch", "transformers", "sentencepiece", "protobuf"]
+dev = ["pytest", "respx", "ruff", "pyarrow"]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["saturn*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["model: needs downloaded model weights"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query", "fastapi.File", "fastapi.Form"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]
