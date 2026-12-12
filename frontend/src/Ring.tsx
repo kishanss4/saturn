@@ -76,6 +76,8 @@ export function Ring({ points, label, value, caption, selected, onSelect, drift,
       shade: 0.55 + noise(id + 0.25) * 0.45,
     }));
     placed.current = points.map(() => ({ x: 0, y: 0, depth: 0, base: 0, dark: false }));
+    // A few hundred reviews need larger particles than a few thousand to read as a ring.
+    const weight = clamp(Math.sqrt(3000 / points.length), 1, 1.8);
     let frame = 0;
     let begun = 0;
     let visible = true;
@@ -98,7 +100,8 @@ export function Ring({ points, label, value, caption, selected, onSelect, drift,
       context.clearRect(0, 0, width, height);
 
       const flat = Math.sin(tilt);
-      const planet = Math.min(width / (2 * OUTER + 0.7), height / (2 * Math.max(OUTER * flat, 1) + 0.9));
+      // Outside the rings there has to be room for the dates.
+      const planet = Math.min((width - (interactive ? 112 : 0)) / (2 * OUTER + 0.45), height / (2 * Math.max(OUTER * flat, 1) + 0.9));
       const cx = width / 2;
       const cy = height / 2;
       const project = (angle: number, radius: number, lift = 0) => {
@@ -131,7 +134,7 @@ export function Ring({ points, label, value, caption, selected, onSelect, drift,
         const tier = points[i][3];
         const near = (0.75 + 0.25 * (depth / OUTER)) * (dark ? 0.55 : 1);
         if (tier === "clear") {
-          const side = size * 2 * near;
+          const side = size * 2 * near * weight * clamp(planet / 130, 0.75, 1.25);
           context.fillStyle = `rgba(${colour},${shade * near})`;
           context.fillRect(x - side / 2, y - side / 2, side, side);
           return;

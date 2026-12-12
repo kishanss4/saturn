@@ -117,9 +117,9 @@ export function Product() {
               label={`${plural(points.length, "review")} drawn as rings around a planet. Use the arrow keys to move between reviews and Enter to read one. The full list is further down the page.`}
               className="h-[26rem] w-full sm:h-[34rem] lg:h-[46rem]"
             />
-            <div className="wrap relative z-10 grid gap-6 pb-12 lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-0 lg:grid-cols-2 lg:items-end lg:*:pointer-events-auto">
-              <RingKey />
+            <div className="wrap relative z-10 grid gap-6 pb-12">
               {selected != null && <Selected id={selected} onClose={() => setSelected(null)} />}
+              <RingKey />
             </div>
           </>
         )}
@@ -192,21 +192,22 @@ type Trust = SubjectDetail["trust"];
 
 function RingKey() {
   return (
-    <div className="max-w-sm text-sm text-muted">
-      <p className="text-ink">Each particle is one review, placed by date around the planet.</p>
-      <div
-        className="mt-3 h-1.5 rounded-full"
-        style={{ background: "linear-gradient(90deg in oklab, var(--negative), var(--neutral), var(--positive))" }}
-      />
-      <p className="mt-1 flex justify-between"><span>Near: negative</span><span>Far: positive</span></p>
-      <p className="mt-2 flex items-center gap-2">
+    <div className="grid items-center gap-x-12 gap-y-3 text-sm text-muted md:grid-cols-[1.2fr_1fr_auto]">
+      <p className="text-ink">Each particle is one review, placed by date around the planet. Drag to turn, select one to read it.</p>
+      <div>
+        <div
+          className="h-1.5 rounded-full"
+          style={{ background: "linear-gradient(90deg in oklab, var(--negative), var(--neutral), var(--positive))" }}
+        />
+        <p className="mt-1 flex justify-between"><span>Near: negative</span><span>Far: positive</span></p>
+      </div>
+      <p className="flex items-center gap-2">
         <svg width="14" height="18" viewBox="0 0 14 18" aria-hidden>
           <path d="M7 5v13" stroke="var(--flag)" strokeOpacity=".6" />
           <circle cx="7" cy="5" r="4" fill="var(--flag)" />
         </svg>
         Raised and gold: strongly flagged
       </p>
-      <p className="mt-2">Drag to turn. Select a particle to read it.</p>
     </div>
   );
 }
@@ -221,7 +222,7 @@ function Selected({ id, onClose }: { id: number; onClose: () => void }) {
     <aside
       aria-label="Selected review"
       aria-live="polite"
-      className="max-h-80 overflow-auto rounded-md bg-raised p-5 lg:ml-auto lg:w-[30rem]"
+      className="max-h-80 overflow-auto rounded-md bg-raised p-5 lg:absolute lg:right-12 lg:bottom-32 lg:w-[30rem]"
     >
       <button className="link float-right ml-4 text-sm" onClick={onClose}>Close</button>
       {error && <p role="alert">{error.message}</p>}

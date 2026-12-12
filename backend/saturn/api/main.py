@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
-from saturn.config import settings
+from saturn.config import ROOT, settings
 from saturn.db.models import Review, Run, Sentiment, Subject, TextCheck, Trust
 from saturn.db.session import get_session, open_session
 from saturn.insights import overview
@@ -302,6 +302,15 @@ def reviewer_profile(author_hash: str, session: Db):
         "flagged": sum(bool(r.trust and r.trust.tier == "strong") for r, _ in rows),
         "reviews": [{**review_view(r), "subject": {"id": s.id, "name": s.name}} for r, s in rows],
     }
+
+
+@api.get("/api/lab")
+def lab():
+    """Results of attacking our own checks. Written by research/lab.py."""
+    try:
+        return json.loads((ROOT / "docs" / "lab" / "results.json").read_text(encoding="utf8"))
+    except FileNotFoundError as error:
+        raise HTTPException(404, "The lab has not been run yet.") from error
 
 
 @api.post("/api/checks", status_code=202)

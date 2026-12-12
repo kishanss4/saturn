@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; }
+body { font: 14px/1.5 system-ui, sans-serif; margin: 16px; width: 280px; }
+main { max-width: 480px; }
+h1 { font-size: 18px; margin: 0 0 12px; }
+label { display: block; margin: 12px 0 4px; font-weight: 600; }
+input { box-sizing: border-box; font: inherit; padding: 6px 8px; width: 100%; }
+button { font: inherit; font-weight: 600; margin-top: 12px; padding: 8px 12px; width: 100%; }
+p { margin: 12px 0 0; overflow-wrap: anywhere; }
+.good { color: light-dark(#14683b, #7fd6a4); }
+.bad { color: light-dark(#a3261c, #ff9d92); }

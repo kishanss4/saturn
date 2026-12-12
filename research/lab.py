@@ -10,12 +10,11 @@ import json
 import sys
 from pathlib import Path
 
-from sqlalchemy import func, select
-
 from saturn.db.models import Review, Run, Sentiment, Subject
 from saturn.db.session import open_session
 from saturn.jobs.pipeline import _item
 from saturn.trust import engine, redteam, score
+from sqlalchemy import func, select
 
 OUT = Path(__file__).resolve().parents[1] / "docs" / "lab" / "results.json"
 
@@ -27,7 +26,10 @@ def main(wanted: list[int]) -> None:
             if wanted and subject.id not in wanted:
                 continue
             rows = session.execute(
-                select(Review, Sentiment).join(Sentiment).where(Review.subject_id == subject.id).order_by(Review.id)
+                select(Review, Sentiment)
+                .join(Sentiment)
+                .where(Review.subject_id == subject.id)
+                .order_by(Review.id)
             ).all()
             start, end = session.execute(
                 select(func.min(Run.covered_from), func.max(Run.created_at)).where(
@@ -53,12 +55,17 @@ def main(wanted: list[int]) -> None:
                 }
             )
             print(f"\n{subject.name}: {len(items)} reviews over {(end - start).days} days")
-            print(f"{'text':9} {'timing':6} {'accounts':10} {'size':>5} {'some+':>6} {'strong':>6} {'harmed':>7}"
-                  f"  score before > attacked > defended")
+            print(
+                f"{'text':9} {'timing':6} {'accounts':10} {'size':>5} {'some+':>6} {'strong':>6} {'harmed':>7}"
+                f"  score before > attacked > defended"
+            )
             for r in results:
-                print(f"{r.text:9} {r.timing:6} {r.accounts:10} {r.size:5.0%} {r.caught_some:6.0%} "
-                      f"{r.caught_strong:6.0%} {r.collateral:7.2%}  {r.score_before:.1%} > "
-                      f"{r.score_attacked:.1%} > {r.score_defended:.1%}", flush=True)
+                print(
+                    f"{r.text:9} {r.timing:6} {r.accounts:10} {r.size:5.0%} {r.caught_some:6.0%} "
+                    f"{r.caught_strong:6.0%} {r.collateral:7.2%}  {r.score_before:.1%} > "
+                    f"{r.score_attacked:.1%} > {r.score_defended:.1%}",
+                    flush=True,
+                )
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text(json.dumps({"version": score.VERSION, "products": products}, indent=1), encoding="utf8")
 

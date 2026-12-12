@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Send to SATURN: settings</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      body { width: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Send to SATURN</h1>
+      <form id="form">
+        <label for="address">SATURN address</label>
+        <input id="address" type="url" required />
+        <label for="token">Token (CAPTURE_TOKEN in SATURN's .env file)</label>
+        <input id="token" type="password" autocomplete="off" required />
+        <button>Save</button>
+      </form>
+      <p id="status" role="status"></p>
+      <p>
+        The button sends the page you have open, only when you press it. It never opens other pages. The site's own
+        terms still apply to you.
+      </p>
+    </main>
+    <script type="module" src="options.js"></script>
+  </body>
+</html>

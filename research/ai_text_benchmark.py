@@ -15,12 +15,11 @@ import sys
 import numpy as np
 import pyarrow.parquet as pq
 from huggingface_hub import HfApi, hf_hub_download
-from sklearn.metrics import roc_auc_score
-
 from saturn.analysis.classifier import Classifier
 from saturn.config import ROOT
 from saturn.scraping.fetcher import Fetcher
 from saturn.sources.steam import REVIEWS, parse
+from sklearn.metrics import roc_auc_score
 
 CACHE = ROOT / "var" / "research"
 SETS = {"deepseek": "Flowerly/modern-fake-reviews", "glm": "Flowerly/modern-fake-reviews-glm"}

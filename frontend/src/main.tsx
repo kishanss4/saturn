@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { Link, NavLink, Outlet, RouterProvider, ScrollRestoration, createBrowserRouter } from "react-router-dom";
 import { CheckText } from "./CheckText";
 import { Home } from "./Home";
+import { LabPage } from "./Lab";
 import { Product } from "./Product";
 import { Reviewer } from "./Reviewer";
 import "./styles.css";
@@ -20,6 +21,7 @@ function Layout() {
         </Link>
         <NavLink to="/" end className={tab}>Products</NavLink>
         <NavLink to="/check" className={tab}>Check one review</NavLink>
+        <NavLink to="/lab" className={tab}>Lab</NavLink>
       </nav>
       <main className="flex flex-1 flex-col"><Outlet /></main>
       <ScrollRestoration />
@@ -39,6 +41,7 @@ const router = createBrowserRouter([
       { path: "/products/:id", element: <Product /> },
       { path: "/reviewers/:hash", element: <Reviewer /> },
       { path: "/check", element: <CheckText /> },
+      { path: "/lab", element: <LabPage /> },
       { path: "*", element: <NotFound /> },
     ],
   },

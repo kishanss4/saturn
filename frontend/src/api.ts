@@ -50,6 +50,15 @@ export interface CheckResult {
   sentiment: { label: Mood; score: number; confidence: number };
   risk: number; tier: Tier; signals: Signal[]; ai_checked: boolean; ai_skip_reason: string | null;
 }
+export interface LabResult {
+  text: "copied" | "template" | "reworded"; timing: "burst" | "drip"; accounts: "throwaway" | "aged"; size: number;
+  planted: number; caught_some: number; caught_strong: number; collateral: number;
+  score_before: number; score_attacked: number; score_defended: number;
+}
+export interface LabProduct {
+  name: string; reviews: number; days: number; background: { some: number; strong: number }; results: LabResult[];
+}
+export interface Lab { version: string; products: LabProduct[] }
 export interface Check { id: number; done: boolean; result: CheckResult | null; error: string | null }
 
 const UNREACHABLE = "Can't reach the Saturn server. Check that it is running.";

@@ -1,0 +1,54 @@
+{
+ "Count": 3,
+ "Message": "Results returned successfully",
+ "results": [
+  {
+   "Manufacturer": "Tesla, Inc.",
+   "NHTSACampaignNumber": "22V045000",
+   "parkIt": false,
+   "parkOutSide": false,
+   "overTheAirUpdate": true,
+   "ReportReceivedDate": "01/02/2022",
+   "Component": "ELECTRICAL SYSTEM:SOFTWARE",
+   "Summary": "Tesla, Inc. (Tesla) is recalling certain 2021-2022 Model S and Model X, 2017-2022 Model 3, and 2020-2022 Model Y vehicles.  The audible chime may not activate when the vehicle starts and the driver has not buckled their seat belt.  As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard number 208, \"Occupant Crash Protection.\"",
+   "Consequence": "The driver may be unaware that their seat belt is not fastened, increasing the risk of injury during a crash.",
+   "Remedy": "Tesla will perform an over-the-air (OTA) software update, free of charge.  Owner notification letters were mailed April 1, 2022.  Owners may contact Tesla customer service at 1-877-798-3752.  Tesla's number for this recall is SB-22-00-002.",
+   "Notes": "Owners may also contact the National Highway Traffic Safety Administration Vehicle Safety Hotline at 1-888-327-4236 (TTY 1-800-424-9153), or go to www.nhtsa.gov.",
+   "ModelYear": "2022",
+   "Make": "TESLA",
+   "Model": "MODEL 3"
+  },
+  {
+   "Manufacturer": "Tesla, Inc.",
+   "NHTSACampaignNumber": "22V702000",
+   "parkIt": false,
+   "parkOutSide": false,
+   "overTheAirUpdate": true,
+   "ReportReceivedDate": "19/09/2022",
+   "Component": "VISIBILITY:POWER WINDOW DEVICES AND CONTROLS",
+   "Summary": "Tesla, Inc. (Tesla) is recalling certain 2017-2022 Model 3, 2020-2022 Model Y, and 2021-2022 Model S and Model X vehicles.  The window automatic reversal system may not react correctly after detecting an obstruction.  As such, these vehicles fail to comply with the requirements of Federal Motor Vehicle Safety Standard number 118, \"Power-Operated Window Systems.\"",
+   "Consequence": "A closing window may exert excessive force by pinching a driver or passenger before retracting, increasing the risk of injury.",
+   "Remedy": "Tesla will perform an over-the-air (OTA) software update of the automatic window reversal system, free of charge.  Owner notification letters were mailed March 31, 2032.  Owners may contact Tesla customer service at 1-877-798-3752.  Tesla's number for this recall is SB-22-00-013.",
+   "Notes": "Owners may also contact the National Highway Traffic Safety Administration Vehicle Safety Hotline at 1-888-327-4236 (TTY 1-800-424-9153), or go to www.nhtsa.gov.",
+   "ModelYear": "2022",
+   "Make": "TESLA",
+   "Model": "MODEL 3"
+  },
+  {
+   "Manufacturer": "Tesla, Inc.",
+   "NHTSACampaignNumber": "24V554000",
+   "parkIt": false,
+   "parkOutSide": false,
+   "overTheAirUpdate": true,
+   "ReportReceivedDate": "24/07/2024",
+   "Component": "LATCHES/LOCKS/LINKAGES:HOOD:LATCH",
+   "Summary": "Tesla, Inc. (Tesla) is recalling certain 2021-2024 Model 3, Model S, Model X, and 2020-2024 Model Y vehicles.  The hood latch assembly may fail to detect an unlatched hood condition after the hood has been opened.",
+   "Consequence": "An unlatched hood can fully open, obstructing the driver's view and increasing the risk of a crash.",
+   "Remedy": "Tesla has released an over-the-air (OTA) software update, free of charge.  Owner notification letters were mailed September 24, 2024.  Owners may contact Tesla customer service at 1-877-798-3752.  Tesla's number for this recall is SB-24-00-012.",
+   "Notes": "Owners may also contact the National Highway Traffic Safety Administration Vehicle Safety Hotline at 1-888-327-4236 (TTY 1-800-424-9153), or go to www.nhtsa.gov.",
+   "ModelYear": "2022",
+   "Make": "TESLA",
+   "Model": "MODEL 3"
+  }
+ ]
+}
