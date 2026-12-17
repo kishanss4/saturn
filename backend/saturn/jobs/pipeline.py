@@ -14,6 +14,7 @@ from saturn.scraping.fetcher import Fetcher, SourceError
 from saturn.sources.registry import SOURCES
 from saturn.trust import ai_text, engine
 from saturn.trust.signals import Item
+from saturn.understand import store as understanding
 
 CHUNK = 1000
 
@@ -91,8 +92,15 @@ def assess_trust(session: Session, run: Run) -> None:
     items = [_item(review, feeling) for review, feeling, _ in rows]
 
     _stage(session, run, "ai text", len(items))
-    known = {r.id: t.ai_score for r, _, t in rows if t and t.version == engine.score.VERSION}
-    todo = [i for i in items if i.id not in known]
+    # A score depends only on the text and the detector, so it outlives trust versions.
+    known, todo = {}, []
+    for item, (_, _, trust) in zip(items, rows, strict=True):
+        if ai_text.why_skipped(item):
+            known[item.id] = None
+        elif trust and trust.ai_model == ai_text.MODEL and trust.ai_score is not None:
+            known[item.id] = trust.ai_score
+        else:
+            todo.append(item)
     for start in range(0, len(todo), CHUNK):
         part = todo[start : start + CHUNK]
         known.update(zip((i.id for i in part), ai_text.score(part), strict=True))
@@ -123,6 +131,7 @@ def assess_trust(session: Session, run: Run) -> None:
             tier=v.tier,
             signals=[s.as_dict() for s in v.signals],
             ai_score=v.ai_score,
+            ai_model=ai_text.MODEL if v.ai_score is not None else None,
             cluster=v.cluster,
         )
         for review_id, v in report.verdicts.items()
@@ -132,6 +141,15 @@ def assess_trust(session: Session, run: Run) -> None:
 
     _stage(session, run, "safety", 0)
     safety.assess(session, subject, items)
+    session.commit()
+
+    _stage(session, run, "themes", 0)
+
+    def progress(done: int, total: int) -> None:
+        run.total = total
+        _progress(session, run, done)
+
+    understanding.understand(session, subject, progress)
     session.commit()
 
 

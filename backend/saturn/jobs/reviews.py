@@ -2,11 +2,11 @@
 
 from dataclasses import asdict
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from saturn.db.models import Review, Sentiment, Trust
+from saturn.db.models import Review, ReviewSentence, Sentiment, Trust
 from saturn.sources.base import RawReview
 
 
@@ -21,8 +21,9 @@ def save(session: Session, subject_id: int, reviews: list[RawReview]) -> int:
         )
     ).all()
     rewritten = [key for external_id, key, body in stored if body != rows[external_id]["body"]]
-    for table in (Sentiment, Trust):
+    for table in (Sentiment, Trust, ReviewSentence):
         session.execute(delete(table).where(table.review_id.in_(rewritten)))
+    session.execute(update(Review).where(Review.id.in_(rewritten)).values(split_version=None))
 
     statement = insert(Review).values(list(rows.values()))
     fields = {name: statement.excluded[name] for name in ("rating", "title", "body", "language", "meta")}

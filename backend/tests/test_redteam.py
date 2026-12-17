@@ -3,6 +3,7 @@
 import random
 from datetime import UTC, datetime, timedelta
 
+import numpy as np
 import pytest
 
 from saturn.trust import redteam
@@ -50,3 +51,28 @@ def test_shared_scripts_are_caught_without_harming_anyone(background, text, acco
 @pytest.mark.parametrize("text", redteam.TEXTS)
 def test_a_burst_does_not_drag_honest_reviews_down(background, text):
     assert redteam.attack(background, text, "burst", "throwaway", 0.2, COVERED).collateral < 0.01
+
+
+def script_vectors(texts: list[str]) -> np.ndarray:
+    """Stands in for the text model: every planted script lands in one place, real reviews elsewhere."""
+    script = {
+        w.strip(".,").lower()
+        for side in redteam.PARTS.values()
+        for part in side
+        for w in " ".join(part).split()
+    }
+    vectors = np.zeros((len(texts), 384), np.float32)
+    for row, text in enumerate(texts):
+        words = {w.strip(".,").lower() for w in text.split()}
+        if len(words & script) >= len(words) * 0.8:
+            vectors[row, :2] = 1.0, 0.1 * (row % 3)
+        else:
+            vectors[row] = np.random.default_rng(row).normal(size=384)
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
+
+def test_vectors_let_the_lab_see_reworded_campaigns(background):
+    without = redteam.attack(background, "reworded", "drip", "aged", 0.2, COVERED)
+    with_vectors = redteam.attack(background, "reworded", "drip", "aged", 0.2, COVERED, embed=script_vectors)
+    assert with_vectors.caught_some > without.caught_some + 0.2
+    assert with_vectors.collateral == 0

@@ -14,6 +14,7 @@ MACHINE = "machine"  # reads like generated text
 REVIEWER = "reviewer"  # the account's public activity on that platform
 TIMING = "timing"  # when it was posted
 RATING = "rating"  # the score and the words disagree
+NETWORK = "network"  # accounts that act together across products
 
 
 @dataclass(frozen=True)

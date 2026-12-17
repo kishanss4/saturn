@@ -9,3 +9,5 @@ Each file is one agent's work: what it was asked, what it did, what it measured 
 | 03 | [Safety radar](03-safety-radar.md) | LLD 2 |
 | 04 | [Agent shield](04-agent-shield.md) | LLD 3 |
 | 05 | [Understanding](05-understanding.md) | LLD 5 |
+| 06 | [Campaigns](06-campaigns.md) | LLD 6, campaigns only: reworded copies and accounts acting together across products |
+| 07 | [Models](07-models.md) | Sentiment model choice and the AI-text check, measured |

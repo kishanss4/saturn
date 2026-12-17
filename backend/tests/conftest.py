@@ -31,3 +31,27 @@ def session(migrated):
         session.execute(text(f"TRUNCATE {names}, procrastinate_jobs RESTART IDENTITY CASCADE"))
         session.commit()
         yield session
+
+
+def fake_embed(texts: list[str], **_):
+    """Texts that share words point the same way. Deterministic, and needs no model."""
+    import re
+    import zlib
+
+    import numpy as np
+
+    vectors = np.zeros((len(texts), 384), np.float32)
+    for row, text in enumerate(texts):
+        for word in re.findall(r"\w+", text.lower()):
+            vectors[row, zlib.crc32(word.encode()) % 383] += 1
+        vectors[row, 383] = 0.05  # so no vector is empty
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
+
+@pytest.fixture(autouse=True)
+def no_embedding_model(request, monkeypatch):
+    """Only tests marked `model` may load the real embedding model."""
+    if request.node.get_closest_marker("model") is None:
+        from saturn.understand import embed
+
+        monkeypatch.setattr(embed, "embed", fake_embed)

@@ -19,6 +19,7 @@ dependencies = [
   "numpy",
   "scikit-learn",
   "rapidfuzz",
+  "mcp>=2.3,<3",  # the server that lets AI agents read evidence: saturn.agents.mcp
 ]
 
 [project.optional-dependencies]

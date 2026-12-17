@@ -32,3 +32,18 @@ Updated 2026-12-12. Read this first when picking the work up again.
 ## Starting it
 
 `python dev.py up`, then open http://127.0.0.1:5173.
+
+## 2026-12-17: where this session stopped
+
+- Themes: the grouping now never makes more groups than the sentences can fill (`FILL = 3` in
+  `understand/themes.py`). On real products cut to 120 and 250 reviews this lifts sentences in a theme
+  from 25% to 30% and from 36% to 38% on average; products with 500+ reviews are unchanged. Groups that
+  share a word most of their writers use are merged (`MAIN = 0.5`). `tests/test_themes.py`: 23 pass.
+- Understanding is wired into the database (migration 0004), worker (stage "themes"), and API (themes,
+  changes, questions, agent endpoints). `tests/test_understanding_api.py`: 6 of 7 pass.
+- **Open:** `test_reviews_become_themes_and_a_dated_change` fails at the purity check: one theme's
+  reviews name more than one subject ("too many values to unpack"). Find out which theme (probably one
+  led by an opener word such as "Box") before relaxing anything.
+- Lint: `saturn/trust/campaigns.py` (the campaigns agent's file, in progress) has three lines over 110.
+- Next: restart the API and worker, run real products through the themes stage, then the site sections
+  (themes, "when opinion moved", ask box, hostile signal names, "themes" stage name).

@@ -3,7 +3,7 @@
 from collections import Counter
 from dataclasses import dataclass, field
 
-from saturn.trust import ai_text, copies, reviewer, score, text, timing
+from saturn.trust import ai_text, copies, hostile, reviewer, score, text, timing
 from saturn.trust.signals import Item, Signal
 
 
@@ -40,7 +40,7 @@ def assess(
 
     verdicts = {}
     for item in items:
-        signals = text.check(item) + reviewer.check(item)
+        signals = text.check(item) + reviewer.check(item) + hostile.check(item)
         cluster = None
         if item.id in copied:
             cluster, signal = copied[item.id]

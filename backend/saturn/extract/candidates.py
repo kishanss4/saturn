@@ -7,6 +7,7 @@ from dataclasses import dataclass
 
 from saturn.extract.values import Scale, day_comes_first, read_date, read_number, to_text
 from saturn.sources.base import RawReview, clean, hash_author
+from saturn.trust import hostile
 
 # Names are compared without case or punctuation, in order of preference.
 TEXT = "reviewbody reviewtext reviewcontent reviewdescription quote body text content comment review".split()
@@ -125,6 +126,9 @@ def to_reviews(
             mine = Scale(c.worst if c.worst is not None else 1 if c.best == 5 else 0, c.best, "given")
         rating = mine.place(c.rating) if mine and c.rating is not None else None
         meta = {"author_known_by": basis, "helpful_votes": c.helpful, "bought_on_platform": c.bought}
+        # Comments and hidden elements are gone once the markup becomes text, so look first.
+        if c.text != body and (markup := sorted({s.code for s in hostile.find(c.text)})):
+            meta["hostile_markup"] = markup
         if rating is not None:
             meta |= {"rating_given": c.rating, "rating_best": mine.best, "rating_scale": mine.basis}
         key = c.id if own_ids else None

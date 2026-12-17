@@ -18,6 +18,7 @@ from saturn.trust.score import STRONG
 
 LEAST = 8  # accounts; a smaller group is not a theme
 COUNTS = range(6, 25, 2)
+FILL = 3  # each group gets this many times LEAST sentences on average, or small products turn to dust
 SAMPLE = 3000  # sentences used to choose the count
 FLAT = 0.04  # silhouettes this close are a tie
 SAME = 0.7  # centres closer than this are one subject split in two
@@ -25,6 +26,7 @@ NEAR = 0.3  # a sentence further than this from its centre is about something el
 INFORMATIVE = 3  # words; "good" and "peak" would otherwise form the largest groups
 LIFT = 2.5  # how much more often a name word is used inside the theme than outside
 NAMED = 0.2  # share of accounts that must use a name word, or the group has no clear subject
+MAIN = 0.5  # share of accounts using a word that makes it what the group is about
 WEAK = 0.15  # a word this much weaker than the first is left out of the name
 COMMON = 0.04  # share of accounts below which a word is too rare to be in a name
 SEED = 0
@@ -104,10 +106,10 @@ def find(sentences: list[Sentence], vectors: np.ndarray, product: str = "") -> F
         accounts = {s.account for s, i in zip(sentences, inside, strict=True) if i}
         if len(accounts) < LEAST:
             continue
-        name, used, language = _name(sentences, vocabulary, inside, product)
+        name, used, language, main = _name(sentences, vocabulary, inside, product)
         if not name:
             continue
-        twin = next((t for t in themes if _overlap(t[0].words, used)), None)
+        twin = next((t for t in themes if _overlap(t[0].words, used) or _shared(t[2], main)), None)
         # Two groups a reader could not tell apart by name become one, unless the union
         # has no clear subject: then both stay, rather than both being lost.
         if twin and _name(sentences, vocabulary, inside | twin[1], product)[0]:
@@ -117,11 +119,11 @@ def find(sentences: list[Sentence], vectors: np.ndarray, product: str = "") -> F
             closeness = centred @ centred[inside].mean(0)
             examples = _examples(sentences, inside, closeness, language)
             theme = Theme(name, used, len(accounts), _sentiment(sentences, inside), examples)
-            themes.append((theme, inside))
+            themes.append((theme, inside, main))
     themes.sort(key=lambda t: (-t[0].accounts, t[0].name))
-    for number, (_, inside) in enumerate(themes):
+    for number, (_, inside, _main) in enumerate(themes):
         labels[np.array(order)[inside]] = number
-    return Found([theme for theme, _ in themes], labels)
+    return Found([theme for theme, *_ in themes], labels)
 
 
 def _group(vectors: np.ndarray, informative: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -137,9 +139,10 @@ def _group(vectors: np.ndarray, informative: np.ndarray) -> tuple[np.ndarray, np
     centred = centred / np.maximum(lengths, 1e-6)
     pool = centred[informative]
     sample = pool[np.random.default_rng(SEED).permutation(len(pool))[:SAMPLE]]
+    most = max(2, len(pool) // (FILL * LEAST))
     # One thread: several add up in varying order, and the grouping could differ between runs.
     with threadpool_limits(1):
-        centres = _cluster(pool, _count(sample)).cluster_centers_
+        centres = _cluster(pool, _count(sample, most)).cluster_centers_
         centres = _merge(centres)
     closeness = centred @ centres.T
     return np.where(closeness.max(1) >= NEAR, closeness.argmax(1), -1), centred
@@ -149,9 +152,10 @@ def _cluster(vectors: np.ndarray, count: int) -> KMeans:
     return KMeans(count, n_init=1, max_iter=100, random_state=SEED).fit(vectors)
 
 
-def _count(sample: np.ndarray) -> int:
+def _count(sample: np.ndarray, most: int) -> int:
+    """How many groups to look for. Never more than the sentences can fill."""
     scores = {}
-    for count in COUNTS:
+    for count in [c for c in COUNTS if c <= most] or [most]:
         if count < len(sample):
             found = _cluster(sample, count).labels_
             if len(set(found)) > 1:
@@ -176,8 +180,9 @@ def _merge(centres: np.ndarray) -> np.ndarray:
 
 def _name(
     sentences: list[Sentence], vocabulary: list[set[str]], inside: np.ndarray, product: str
-) -> tuple[str, list[str], str | None]:
-    """Name, its further words and their language. Empty when no word sets the group apart."""
+) -> tuple[str, list[str], str | None, list[str]]:
+    """Name, its further words, their language, and the words most writers use. Empty when no
+    word sets the group apart."""
     inside, languages = inside.tolist(), defaultdict(set)
     for s, i in zip(sentences, inside, strict=True):
         if i:
@@ -226,15 +231,21 @@ def _name(
         if i and s.language == language and any(word in s.text.lower() for word in title)
     }
     if len(naming) < NAMED * len(everyone[True]):
-        return "", [], language
+        return "", [], language, []
     name = ", ".join(title)
-    return name[:1].upper() + name[1:], chosen, language
+    main = [w for w in chosen if len(users[True].get(w, ())) >= MAIN * len(everyone[True])]
+    return name[:1].upper() + name[1:], chosen, language, main
 
 
 def _of_product(word: str, product: str) -> bool:
     """Part of the product's own name or its initials, such as GTA."""
     initials = "".join(part[0] for part in product.lower().split())
     return len(word) > 1 and initials.startswith(word) or any(_alike(word, part) for part in words(product))
+
+
+def _shared(a: list[str], b: list[str]) -> bool:
+    """Both groups have a word in common that most of their writers use: one subject."""
+    return any(_alike(x, y) for x in a for y in b)
 
 
 def _overlap(a: list[str], b: list[str]) -> bool:

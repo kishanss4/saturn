@@ -10,7 +10,9 @@ from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
 from itertools import product
 
-from saturn.trust import engine, score
+import numpy as np
+
+from saturn.trust import engine, reworded, score
 from saturn.trust.signals import Item
 from saturn.trust.timing import Period
 
@@ -56,6 +58,7 @@ PARTS = {
 }
 
 Write = Callable[[random.Random, bool], str]
+Embed = Callable[[list[str]], np.ndarray]  # whole-review vectors, as embed_reviews gives them
 
 
 def _copied(_: random.Random, praise: bool) -> str:
@@ -126,6 +129,23 @@ def plant(
     ]
 
 
+def assess(items: list[Item], covered: Period, embed: Embed | None = None) -> dict[int, engine.Verdict]:
+    """The engine's verdicts, plus reworded copies when `embed` is given.
+
+    This does what engine.assess will do once review vectors are passed to it.
+    """
+    verdicts = engine.assess(items, covered=[covered]).verdicts
+    if embed is None:
+        return verdicts
+    _, found = reworded.find(items, embed([i.text for i in items]))
+    for review_id, (_, signal) in found.items():
+        old = verdicts[review_id]
+        if old.cluster is None:  # a verbatim copy already says so, in the same family
+            signals = [*old.signals, signal]
+            verdicts[review_id] = engine.Verdict(*score.combine(signals), signals, old.ai_score, old.cluster)
+    return verdicts
+
+
 def attack(
     real: list[Item],
     text: str,
@@ -135,10 +155,11 @@ def attack(
     covered: Period,
     seed: int = 0,
     before: dict[int, engine.Verdict] | None = None,
+    embed: Embed | None = None,
 ) -> Result:
-    before = before or engine.assess(real, covered=[covered]).verdicts
+    before = before or assess(real, covered, embed)
     planted = plant(real, text, timing, accounts, size, covered, seed)
-    after = engine.assess(real + planted, covered=[covered]).verdicts
+    after = assess(real + planted, covered, embed)
     rank = {score.CLEAR: 0, score.SOME: 1, score.STRONG: 2}
     tiers = [rank[after[p.id].tier] for p in planted]
     return Result(
@@ -156,10 +177,12 @@ def attack(
     )
 
 
-def grid(real: list[Item], covered: Period, sizes=(0.01, 0.05, 0.2), seed: int = 0) -> list[Result]:
-    before = engine.assess(real, covered=[covered]).verdicts
+def grid(
+    real: list[Item], covered: Period, sizes=(0.01, 0.05, 0.2), seed: int = 0, embed: Embed | None = None
+) -> list[Result]:
+    before = assess(real, covered, embed)
     return [
-        attack(real, text, timing, accounts, size, covered, seed, before)
+        attack(real, text, timing, accounts, size, covered, seed, before, embed)
         for text, timing, accounts, size in product(TEXTS, TIMINGS, ACCOUNTS, sizes)
     ]
 

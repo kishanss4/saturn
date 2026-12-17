@@ -4,7 +4,9 @@ import numpy as np
 
 from saturn.understand.themes import Sentence
 
-NEAR = 0.5  # below this the sentences are about something else
+# Off-topic questions peaked at 0.34 to 0.54 on three products, on-topic ones at 0.57 to 0.89.
+# Chosen on those same 28 questions, so it is not independently tested.
+NEAR = 0.55  # below this the sentences are about something else
 SHOW = 8
 NOT_COVERED = "The collected reviews do not cover this."
 

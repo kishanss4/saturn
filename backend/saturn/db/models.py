@@ -56,6 +56,9 @@ class Subject(Base):
     safety_checked_at: Mapped[datetime | None]
     safety_error: Mapped[str | None] = mapped_column(Text)
     safety_unread: Mapped[int] = mapped_column(default=0, server_default="0")
+    # When opinion and themes changed, from the worker; dated, never explained.
+    changes: Mapped[list] = mapped_column(default=list, server_default="[]")
+    understood_at: Mapped[datetime | None]
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
@@ -115,6 +118,8 @@ class Review(Base):
     written_at: Mapped[datetime | None]
     meta: Mapped[dict] = mapped_column(default=dict)
     collected_at: Mapped[datetime] = mapped_column(default=now)
+    # Which rules and models split it into sentences; null until then, or after an edit.
+    split_version: Mapped[str | None] = mapped_column(String(64))
 
     sentiment: Mapped["Sentiment | None"] = relationship(back_populates="review")
     trust: Mapped["Trust | None"] = relationship(back_populates="review")
@@ -141,6 +146,7 @@ class Trust(Base):
     tier: Mapped[str] = mapped_column(String(16), index=True)
     signals: Mapped[list] = mapped_column(default=list)
     ai_score: Mapped[float | None]  # null when the text was too short or unsupported
+    ai_model: Mapped[str | None] = mapped_column(String(160))  # which detector gave ai_score
     cluster: Mapped[int | None]
 
     review: Mapped[Review] = relationship(back_populates="trust")
@@ -177,6 +183,48 @@ class OfficialRecord(Base):
     url: Mapped[str] = mapped_column(Text)
     match: Mapped[str] = mapped_column(String(16))
     component: Mapped[str | None] = mapped_column(Text)
+
+
+class Theme(Base):
+    """What a group of reviews talks about, named after the words its writers use."""
+
+    __tablename__ = "themes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(Text)
+    words: Mapped[list]
+    accounts: Mapped[int]
+    sentiment: Mapped[float | None]
+    examples: Mapped[list]  # [[review id, position], ...]
+
+
+class ReviewSentence(Base):
+    """One sentence of a review, its feeling and its meaning as a vector."""
+
+    __tablename__ = "sentences"
+
+    review_id: Mapped[int] = mapped_column(ForeignKey("reviews.id", ondelete="CASCADE"), primary_key=True)
+    position: Mapped[int] = mapped_column(primary_key=True)
+    text: Mapped[str] = mapped_column(Text)
+    sentiment: Mapped[float | None]
+    vector: Mapped[bytes] = mapped_column(LargeBinary)
+    # The splitting rules and models that made this row; a new one redoes it.
+    version: Mapped[str] = mapped_column(String(64))
+    theme_id: Mapped[int | None] = mapped_column(ForeignKey("themes.id", ondelete="SET NULL"), index=True)
+
+
+class Question(Base):
+    """A question about one product, answered by the worker with sentences people wrote."""
+
+    __tablename__ = "questions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id", ondelete="CASCADE"), index=True)
+    text: Mapped[str] = mapped_column(Text)
+    result: Mapped[dict | None]
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(default=now)
 
 
 class TextCheck(Base):

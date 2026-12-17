@@ -3,6 +3,7 @@
 import re
 import unicodedata
 
+VERSION = "split-1"  # raise when the rules change, so stored sentences are split again
 MOST = 12  # per review, so one very long review cannot dominate
 LONGEST = 300  # characters; the embedding model reads about this much
 

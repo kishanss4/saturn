@@ -100,6 +100,13 @@ def test_groups_with_the_same_name_become_one_theme():
     assert sum("battery" in t.name.lower() for t in find(sentences, vectors).themes) == 1
 
 
+def test_groups_that_most_writers_name_alike_become_one_theme():
+    """Every writer in both groups says "screen", even when another word leads one group's name."""
+    pixels = [("english", "Pixels die on the screen"), ("english", "Dead pixels across the screen")]
+    sentences, vectors = corpus(SCREEN[:2], pixels, BATTERY, SUPPORT)
+    assert sum("screen" in t.words for t in find(sentences, vectors).themes) == 1
+
+
 def test_a_merge_that_cannot_be_named_keeps_both_themes(monkeypatch):
     """Joining two named groups must never lose them both."""
     from saturn.understand import themes
@@ -109,12 +116,29 @@ def test_a_merge_that_cannot_be_named_keeps_both_themes(monkeypatch):
 
     def no_name_for_unions(sentences, vocabulary, inside, product):
         if inside.sum() > 30:  # a union of two groups
-            return "", [], "english"
+            return "", [], "english", []
         return naming(sentences, vocabulary, inside, product)
 
     monkeypatch.setattr(themes, "_name", no_name_for_unions)
     monkeypatch.setattr(themes, "_overlap", lambda a, b: True)  # every pair looks alike
     assert sum(t.accounts for t in themes.find(sentences, vectors).themes) == 90
+
+
+def test_a_small_product_is_not_cut_into_more_groups_than_it_can_fill():
+    """A hundred sentences on two subjects, each in its writer's own words, make two themes."""
+    rng = np.random.default_rng(1)
+    sentences, vectors = [], []
+    for centre, subject in zip(
+        np.linalg.qr(rng.normal(size=(384, 2)))[0].T, ("battery", "screen"), strict=True
+    ):
+        for n in range(50):
+            number = len(sentences)
+            sentences.append(Sentence(number, 0, f"The {subject} was {n}", f"a{number}", "english"))
+            vectors.append(centre + rng.normal(scale=0.08, size=384))
+    vectors = np.array(vectors, np.float32)
+    found = find(sentences, vectors / np.linalg.norm(vectors, axis=1, keepdims=True))
+    assert sorted(t.name for t in found.themes) == ["Battery", "Screen"]
+    assert (found.labels >= 0).mean() > 0.8
 
 
 @pytest.mark.parametrize(("product", "word"), [("Portal 2", "portal"), ("Grand Theft Auto V", "gta")])

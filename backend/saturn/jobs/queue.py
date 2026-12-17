@@ -7,7 +7,7 @@ from procrastinate.jobs import Status
 from sqlalchemy import text
 
 from saturn.config import settings
-from saturn.db.models import Run, TextCheck, now
+from saturn.db.models import Question, Run, TextCheck, now
 from saturn.db.session import open_session
 from saturn.scraping.fetcher import SourceError
 
@@ -57,6 +57,23 @@ def run_text_check(check_id: int) -> None:
             session.commit()
 
 
+@app.task(queue="checks")
+def answer_question(question_id: int) -> None:
+    from saturn.understand.store import answer  # loads torch
+
+    with open_session() as session:
+        row = session.get(Question, question_id)
+        if row is None:
+            return
+        try:
+            row.result = answer(session, row.subject_id, row.text)
+        except Exception:
+            row.error = "The question could not be answered. See the worker log."
+            raise
+        finally:
+            session.commit()
+
+
 @app.periodic(cron="* * * * *")
 @app.task(queue="checks", pass_context=False)
 async def recover(timestamp: int) -> None:
@@ -83,6 +100,12 @@ CLOSE_CHECKS = """
         SELECT FROM procrastinate_jobs job
         WHERE job.status IN ('todo', 'doing') AND (job.args ->> 'check_id')::bigint = text_checks.id
     )"""
+CLOSE_QUESTIONS = """
+    UPDATE questions SET error = 'The worker stopped before finishing. Ask again.'
+    WHERE result IS NULL AND error IS NULL AND NOT EXISTS (
+        SELECT FROM procrastinate_jobs job
+        WHERE job.status IN ('todo', 'doing') AND (job.args ->> 'question_id')::bigint = questions.id
+    )"""
 
 
 def close_orphans() -> None:
@@ -90,4 +113,5 @@ def close_orphans() -> None:
     with open_session() as session:
         session.execute(text(CLOSE_RUNS))
         session.execute(text(CLOSE_CHECKS))
+        session.execute(text(CLOSE_QUESTIONS))
         session.commit()

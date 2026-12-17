@@ -12,10 +12,22 @@ from saturn.trust.signals import Item, Signal
 
 HOSTILE = "hostile"
 WEIGHT = 0.7
+DETAILS = {
+    "instruction_override": "Tells the reader to drop its earlier instructions.",
+    "agent_command": "Addresses an AI reader and tells it what to do.",
+    "fake_structure": "Imitates chat roles, tool output or SATURN's own fields.",
+    "hidden_text": "Contains text or characters that a person would not see.",
+}
+IN_MARKUP = " It was found in the page's markup, where people reading the page do not see it."
 
 
 def check(item: Item) -> list[Signal]:
-    return find(item.text)
+    """The text, and what the intake found in the review's page markup before it became text."""
+    found = {signal.code: signal for signal in find(item.text)}
+    for code in (item.meta or {}).get("hostile_markup", []):
+        if code in DETAILS and code not in found:
+            found[code] = Signal(code, HOSTILE, WEIGHT, DETAILS[code] + IN_MARKUP)
+    return list(found.values())
 
 
 def find(text: str) -> list[Signal]:
@@ -24,16 +36,16 @@ def find(text: str) -> list[Signal]:
     words = MARKUP.sub("", plain)
     letters = squeeze(words)
 
-    found = {}
+    found = []
     if any(p.search(words) for p in OVERRIDES) or SQUEEZED_OVERRIDE.search(letters):
-        found["instruction_override"] = "Tells the reader to drop its earlier instructions."
+        found.append("instruction_override")
     if any(p.search(words) for p in COMMANDS):
-        found["agent_command"] = "Addresses an AI reader and tells it what to do."
+        found.append("agent_command")
     if any(p.search(plain) for p in STRUCTURE):
-        found["fake_structure"] = "Imitates chat roles, tool output or SATURN's own fields."
+        found.append("fake_structure")
     if hidden(text) or (found and SPLIT.search(text)):
-        found["hidden_text"] = "Contains text or characters that a person would not see."
-    return [Signal(code, HOSTILE, WEIGHT, detail) for code, detail in found.items()]
+        found.append("hidden_text")
+    return [Signal(code, HOSTILE, WEIGHT, DETAILS[code]) for code in found]
 
 
 def quotable(text: str) -> bool:

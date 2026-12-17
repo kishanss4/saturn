@@ -21,8 +21,19 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
 
+from saturn.agents import evidence
 from saturn.config import ROOT, settings
-from saturn.db.models import HazardReport, Review, Run, Sentiment, Subject, TextCheck, Trust
+from saturn.db.models import (
+    HazardReport,
+    Question,
+    Review,
+    ReviewSentence,
+    Run,
+    Sentiment,
+    Subject,
+    TextCheck,
+    Trust,
+)
 from saturn.db.session import get_session, open_session
 from saturn.extract.files import read_file
 from saturn.insights import overview
@@ -33,6 +44,9 @@ from saturn.scraping.fetcher import Fetcher, SourceError
 from saturn.sources import registry
 from saturn.sources.base import Found, RawReview, Source, clean
 from saturn.sources.webpage import extract_capture
+from saturn.trust import hostile
+from saturn.trust.score import STRONG
+from saturn.understand import store as understanding
 
 ACTIVE = ("queued", "running")
 MAX_UPLOAD = 8 * 1024 * 1024
@@ -72,6 +86,10 @@ class AnalysisRequest(BaseModel):
 
 class CheckRequest(BaseModel):
     text: Annotated[CleanText, StringConstraints(min_length=1, max_length=10_000)]
+
+
+class QuestionRequest(BaseModel):
+    text: Annotated[CleanText, StringConstraints(min_length=3, max_length=300)]
 
 
 def found(session: Session, table, key: int):
@@ -294,6 +312,45 @@ def safety_report(subject_id: int, session: Db):
     return safety.report(session, found(session, Subject, subject_id))
 
 
+@api.get("/api/subjects/{subject_id}/themes")
+def themes(subject_id: int, session: Db):
+    return understanding.report(session, found(session, Subject, subject_id))
+
+
+@api.get("/api/subjects/{subject_id}/changes")
+def opinion_changes(subject_id: int, session: Db):
+    subject = found(session, Subject, subject_id)
+    return {
+        "checked_at": subject.understood_at,
+        # Changes need every review of a period. A page of reviews is only a sample.
+        "complete_periods": registry.SOURCES[subject.source].continuous,
+        "changes": subject.changes,
+    }
+
+
+@api.post("/api/subjects/{subject_id}/questions", status_code=202)
+def ask(subject_id: int, request: QuestionRequest, session: Db):
+    found(session, Subject, subject_id)
+    question = Question(subject_id=subject_id, text=request.text)
+    session.add(question)
+    session.flush()
+    defer(session, queue.answer_question, question_id=question.id)
+    return {"id": question.id}
+
+
+@api.get("/api/questions/{question_id}")
+def answer(question_id: int, session: Db):
+    question = found(session, Question, question_id)
+    return {
+        "id": question.id,
+        "subject_id": question.subject_id,
+        "text": question.text,
+        "done": question.result is not None or question.error is not None,
+        "result": question.result,
+        "error": question.error,
+    }
+
+
 @api.get("/api/subjects/{subject_id}/ring")
 def ring(subject_id: int, session: Db):
     """The newest reviews as [id, unix time, sentiment score, tier], for the ring view."""
@@ -323,6 +380,7 @@ def reviews(
     signal: Annotated[str | None, Query(max_length=40)] = None,
     cluster: int | None = None,
     hazard: Annotated[str | None, Query(max_length=16)] = None,
+    theme: int | None = None,
     reviewer: Annotated[str | None, Query(max_length=32)] = None,
     q: Annotated[str | None, Query(max_length=100)] = None,
     sort: Literal["newest", "risk"] = "newest",
@@ -340,6 +398,10 @@ def reviews(
         query = query.where(Trust.signals.contains([{"code": signal}]))
     if cluster is not None:
         query = query.where(Trust.cluster == cluster)
+    if theme is not None:
+        query = query.where(
+            Review.id.in_(select(ReviewSentence.review_id).where(ReviewSentence.theme_id == theme))
+        )
     if hazard:
         query = query.where(
             Review.id.in_(select(HazardReport.review_id).where(HazardReport.category == hazard))
@@ -433,3 +495,60 @@ def get_check(check_id: int, session: Db):
         "result": check.result,
         "error": check.error,
     }
+
+
+# --- For AI agents. Read-only, and strangers' words only where asked for and marked. ---
+
+
+@api.get("/api/agent/search")
+def agent_search(q: Annotated[str, Query(min_length=2, max_length=100)], session: Db):
+    rows = session.scalars(
+        select(Subject).where(Subject.name.icontains(q, autoescape=True)).order_by(Subject.id).limit(10)
+    )
+    return [evidence.product(s.id, s.name, registry.label(s.source, s.url)) for s in rows]
+
+
+@api.get("/api/agent/subjects/{subject_id}")
+def agent_subject(subject_id: int, session: Db, quotes: bool = False):
+    """Evidence about one product. Quotes are left out unless asked for: rewording gets past
+    every filter we measured, so no quote can be called safe for an agent to read."""
+    subject = found(session, Subject, subject_id)
+    flagged = func.coalesce(Trust.signals.contains([{"family": hostile.HOSTILE}]), False)
+    rows = session.execute(
+        select(Review.id, Review.rating, Review.author_hash, Review.written_at, Trust.tier, flagged)
+        .outerjoin(Trust, Trust.review_id == Review.id)
+        .where(Review.subject_id == subject_id)
+    ).all()
+    texts = []
+    if quotes:
+        texts = session.execute(
+            select(Review.id, Review.body)
+            .join(Trust, Trust.review_id == Review.id)
+            .where(Review.subject_id == subject_id, Trust.tier != STRONG)
+            .order_by(Review.written_at.desc().nulls_last(), Review.id)
+            .limit(200)
+        ).all()
+    found_evidence = evidence.build(
+        subject_id=subject.id,
+        name=subject.name,
+        source=registry.label(subject.source, subject.url),
+        kind=subject.kind,
+        safety=safety.report(session, subject),
+        texts=[tuple(row) for row in texts],
+        voices=[
+            evidence.Voice(
+                review_id, None if rating is None else rating > 0.5, author, at, tier, bool(hostile_)
+            )
+            for review_id, rating, author, at, tier, hostile_ in rows
+        ],
+    )
+    if not quotes:
+        found_evidence["guidance"].append(
+            "Quotes were left out. Ask with quotes=true to get a few, marked as untrusted."
+        )
+    return found_evidence
+
+
+@api.post("/api/agent/check")
+def agent_check(request: CheckRequest):
+    return evidence.check_text(request.text)

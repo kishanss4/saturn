@@ -1,0 +1,109 @@
+
+Portal 2: 994 reviews, 255 with 15+ words, 32,385 pairs
+  verbatim copy clusters already found: 1 covering 2 reviews
+  pair similarity  median 0.417  90% 0.619  99% 0.742  99.9% 0.810  99.99% 0.865  max 0.982
+  threshold   pairs in groups   new  share groups  3+ largest
+       0.80      44        39    37 14.51%     10   3      17
+       0.85       9        14    12  4.71%      5   1       6
+       0.88       1         2     0  0.00%      1   0       2
+       0.90       1         2     0  0.00%      1   0       2
+       0.91       1         2     0  0.00%      1   0       2
+       0.92       1         2     0  0.00%      1   0       2
+       0.93       1         2     0  0.00%      1   0       2
+       0.94       1         2     0  0.00%      1   0       2
+       0.95       1         2     0  0.00%      1   0       2
+       0.96       1         2     0  0.00%      1   0       2
+       0.97       1         2     0  0.00%      1   0       2
+       0.98       1         2     0  0.00%      1   0       2
+
+Grand Theft Auto V Legacy: 996 reviews, 83 with 15+ words, 3,403 pairs
+  verbatim copy clusters already found: 0 covering 0 reviews
+  pair similarity  median 0.386  90% 0.588  99% 0.713  99.9% 0.770  99.99% 0.808  max 0.816
+  threshold   pairs in groups   new  share groups  3+ largest
+       0.80       1         2     2  2.41%      1   0       2
+       0.85       0         0     0  0.00%      0   0       0
+       0.88       0         0     0  0.00%      0   0       0
+       0.90       0         0     0  0.00%      0   0       0
+       0.91       0         0     0  0.00%      0   0       0
+       0.92       0         0     0  0.00%      0   0       0
+       0.93       0         0     0  0.00%      0   0       0
+       0.94       0         0     0  0.00%      0   0       0
+       0.95       0         0     0  0.00%      0   0       0
+       0.96       0         0     0  0.00%      0   0       0
+       0.97       0         0     0  0.00%      0   0       0
+       0.98       0         0     0  0.00%      0   0       0
+
+Stardew Valley: 2991 reviews, 666 with 15+ words, 221,445 pairs
+  verbatim copy clusters already found: 0 covering 0 reviews
+  pair similarity  median 0.433  90% 0.623  99% 0.737  99.9% 0.809  99.99% 0.852  max 0.891
+  threshold   pairs in groups   new  share groups  3+ largest
+       0.80     304       149   149 22.37%     10   3     129
+       0.85      24        33    33  4.95%     12   2       8
+       0.88       6        10    10  1.50%      4   2       3
+       0.90       0         0     0  0.00%      0   0       0
+       0.91       0         0     0  0.00%      0   0       0
+       0.92       0         0     0  0.00%      0   0       0
+       0.93       0         0     0  0.00%      0   0       0
+       0.94       0         0     0  0.00%      0   0       0
+       0.95       0         0     0  0.00%      0   0       0
+       0.96       0         0     0  0.00%      0   0       0
+       0.97       0         0     0  0.00%      0   0       0
+       0.98       0         0     0  0.00%      0   0       0
+
+No Man's Sky: 2993 reviews, 1112 with 15+ words, 617,716 pairs
+  verbatim copy clusters already found: 0 covering 0 reviews
+  pair similarity  median 0.459  90% 0.637  99% 0.750  99.9% 0.819  99.99% 0.870  max 0.928
+  threshold   pairs in groups   new  share groups  3+ largest
+       0.80    1296       370   370 33.27%     18   3     334
+       0.85     163       103   103  9.26%     14   3      73
+       0.88      33        26    26  2.34%      4   1      20
+       0.90      13        16    16  1.44%      4   1      10
+       0.91       6         7     7  0.63%      2   1       5
+       0.92       1         2     2  0.18%      1   0       2
+       0.93       0         0     0  0.00%      0   0       0
+       0.94       0         0     0  0.00%      0   0       0
+       0.95       0         0     0  0.00%      0   0       0
+       0.96       0         0     0  0.00%      0   0       0
+       0.97       0         0     0  0.00%      0   0       0
+       0.98       0         0     0  0.00%      0   0       0
+
+HELLDIVERS™ 2: 2994 reviews, 1225 with 15+ words, 749,700 pairs
+  verbatim copy clusters already found: 1 covering 2 reviews
+  pair similarity  median 0.453  90% 0.638  99% 0.748  99.9% 0.807  99.99% 0.847  max 0.975
+  threshold   pairs in groups   new  share groups  3+ largest
+       0.80    1075       347   347 28.33%     14   5     313
+       0.85      60        77    77  6.29%     20   3      35
+       0.88       6        12    12  0.98%      6   0       2
+       0.90       3         6     6  0.49%      3   0       2
+       0.91       2         4     4  0.33%      2   0       2
+       0.92       1         2     2  0.16%      1   0       2
+       0.93       1         2     2  0.16%      1   0       2
+       0.94       1         2     2  0.16%      1   0       2
+       0.95       1         2     2  0.16%      1   0       2
+       0.96       1         2     2  0.16%      1   0       2
+       0.97       1         2     2  0.16%      1   0       2
+       0.98       0         0     0  0.00%      0   0       0
+
+All products: 10968 reviews, 3341 with 15+ words
+  reviews pulled into a group that the verbatim check had not already flagged:
+  0.80:  905 reviews (27.09% of those with 15+ words), 2,787 pairs
+  0.85:  225 reviews (6.73% of those with 15+ words), 265 pairs
+  0.88:   48 reviews (1.44% of those with 15+ words), 46 pairs
+  0.90:   22 reviews (0.66% of those with 15+ words), 18 pairs
+  0.91:   11 reviews (0.33% of those with 15+ words), 9 pairs
+  0.92:    4 reviews (0.12% of those with 15+ words), 4 pairs
+  0.93:    2 reviews (0.06% of those with 15+ words), 2 pairs
+  0.94:    2 reviews (0.06% of those with 15+ words), 2 pairs
+  0.95:    2 reviews (0.06% of those with 15+ words), 2 pairs
+  0.96:    2 reviews (0.06% of those with 15+ words), 2 pairs
+  0.97:    2 reviews (0.06% of those with 15+ words), 2 pairs
+  0.98:    0 reviews (0.00% of those with 15+ words), 1 pairs
+
+With the module as built (SIMILAR = 0.92), honest reviews only:
+  Portal 2: 1 groups, accounts per group [2], 2 reviews; tier before > after: {}
+  Grand Theft Auto V Legacy: 0 groups, accounts per group [], 0 reviews; tier before > after: {}
+  Stardew Valley: 0 groups, accounts per group [], 0 reviews; tier before > after: {}
+  No Man's Sky: 1 groups, accounts per group [2], 2 reviews; tier before > after: {('clear', 'some'): 2}
+  HELLDIVERS™ 2: 1 groups, accounts per group [2], 2 reviews; tier before > after: {('clear', 'some'): 2}
+
+Closest 200 pairs written to D:\SATURN Project\var\research\reworded_pairs.txt
