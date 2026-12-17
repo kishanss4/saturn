@@ -100,6 +100,23 @@ def test_groups_with_the_same_name_become_one_theme():
     assert sum("battery" in t.name.lower() for t in find(sentences, vectors).themes) == 1
 
 
+def test_a_merge_that_cannot_be_named_keeps_both_themes(monkeypatch):
+    """Joining two named groups must never lose them both."""
+    from saturn.understand import themes
+
+    sentences, vectors = corpus(BATTERY, SCREEN, SUPPORT)
+    naming = themes._name
+
+    def no_name_for_unions(sentences, vocabulary, inside, product):
+        if inside.sum() > 30:  # a union of two groups
+            return "", [], "english"
+        return naming(sentences, vocabulary, inside, product)
+
+    monkeypatch.setattr(themes, "_name", no_name_for_unions)
+    monkeypatch.setattr(themes, "_overlap", lambda a, b: True)  # every pair looks alike
+    assert sum(t.accounts for t in themes.find(sentences, vectors).themes) == 90
+
+
 @pytest.mark.parametrize(("product", "word"), [("Portal 2", "portal"), ("Grand Theft Auto V", "gta")])
 def test_the_products_own_name_is_not_a_theme(product, word):
     chatter = [("english", f"{word} belongs on every shelf"), ("english", f"Bought {word} yesterday")]

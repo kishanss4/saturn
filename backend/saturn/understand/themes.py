@@ -105,11 +105,15 @@ def find(sentences: list[Sentence], vectors: np.ndarray, product: str = "") -> F
         if len(accounts) < LEAST:
             continue
         name, used, language = _name(sentences, vocabulary, inside, product)
-        twin = next((t for t in themes if _overlap(t[0].words, used)), None) if name else None
-        if twin:  # two groups a reader could not tell apart by name
+        if not name:
+            continue
+        twin = next((t for t in themes if _overlap(t[0].words, used)), None)
+        # Two groups a reader could not tell apart by name become one, unless the union
+        # has no clear subject: then both stay, rather than both being lost.
+        if twin and _name(sentences, vocabulary, inside | twin[1], product)[0]:
             themes.remove(twin)
             pending.append(inside | twin[1])
-        elif name:
+        else:
             closeness = centred @ centred[inside].mean(0)
             examples = _examples(sentences, inside, closeness, language)
             theme = Theme(name, used, len(accounts), _sentiment(sentences, inside), examples)
@@ -199,8 +203,11 @@ def _name(
                 scored.append((len(who) * log(lift), word))
 
     strength_floor = WEAK * max(scored, default=(0, ""))[0]
+    # The words most of the group uses lead. When one subject is split between two groups,
+    # each group's own phrasing has a higher lift than the shared subject word, but naming
+    # the groups after their phrasing would hide that both are about the same thing.
     chosen = []
-    for _, word in sorted(scored, key=lambda x: (-x[0], x[1])):
+    for _, word in sorted(scored, key=lambda x: (-len(users[True][x[1]]), -x[0], x[1])):
         twin = next((c for c in chosen if _alike(word, c)), None)
         if twin is None:
             chosen.append(word)
