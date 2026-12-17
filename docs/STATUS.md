@@ -65,3 +65,13 @@ Updated 2026-12-12. Read this first when picking the work up again.
 - Vercel agent skills installed in `.claude/skills/` (react best practices, composition patterns,
   web design guidelines, writing guidelines). The web design review led to accessibility fixes in
   `frontend/src/Understanding.tsx`.
+
+## 2026-12-17, end of session
+
+- Live: https://saturn-indol-one.vercel.app (Vercel + Neon). Runbook and branch rules: docs/DEPLOY.md.
+- Next: Oracle Always Free server for the whole backend (API, worker, PostgreSQL), with Vercel forwarding
+  /api to it and a nightly backup to Neon. A 24/7 worker on Neon would use up its free compute hours.
+  The user signs up and creates the server (A1.Flex, 2 OCPU / 12 GB, Ubuntu 24.04, key
+  ~/.ssh/saturn_oracle.pub); the work goes on branch feature/oracle.
+- Portfolio fixes wait on branch fix/canonical-domain in kishan-portfolio (www links, old résumé removed).
+- Models agent was asked to save and stop; its notes are in docs/agents/07-models.md.

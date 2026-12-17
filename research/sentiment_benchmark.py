@@ -56,6 +56,7 @@ MODELS = {
 }
 CURRENT = "lxyuan"
 SPEED_SAMPLE = 2000
+DEV_PER_GROUP = 800
 GROUP_ORDER = ["English", "Russian", "Chinese", "Chinese (Trad.)", "Spanish", "Portuguese", "German", "French",
                "Korean", "Turkish", "Polish", "Japanese", "Ukrainian", "Italian"]
 NEGATIVE = {"negative", "very negative", "1 star", "2 stars"}
@@ -75,8 +76,20 @@ def gpu_load() -> str:
 
 
 def load(split: str) -> list[dict]:
-    path = HERE / f"{split}.jsonl"
-    return [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+    """dev is cut to at most DEV_PER_GROUP reviews per language group, drawn with a fixed seed, so each model
+    takes minutes on the shared GPU; "dev-full" is the whole set (the logistic regression trains on it)."""
+    path = HERE / f"{split.removesuffix('-full')}.jsonl"
+    rows = [json.loads(line) for line in path.read_text(encoding="utf8").splitlines()]
+    if split != "dev":
+        return rows
+    keep = set()
+    by_group = defaultdict(list)
+    for i, r in enumerate(rows):
+        by_group[r["group"]].append(i)
+    for group, members in sorted(by_group.items()):
+        rng = np.random.default_rng(int.from_bytes(group.encode()[:8], "little"))
+        keep.update(rng.permutation(members)[:DEV_PER_GROUP].tolist())
+    return [r for i, r in enumerate(rows) if i in keep]
 
 
 def collapse(labels: list[str], probs: np.ndarray) -> np.ndarray:
@@ -151,7 +164,7 @@ def embed_lr() -> None:
 
     from saturn.understand.embed import embed
 
-    dev, test, other = load("dev"), load("test"), load("other")
+    dev, test, other = load("dev-full"), load("test"), load("other")
     vectors_path = SCORES / "minilm-vectors.npz"
     if vectors_path.exists():
         saved = np.load(vectors_path)
@@ -258,6 +271,14 @@ def mismatch(rows: list[dict], p3: np.ndarray) -> np.ndarray:
     return words & confident & (((y == 1) & (s < -0.8)) | ((y == 0) & (s > 0.8)))
 
 
+def disagreement(rows: list[dict], p3: np.ndarray) -> np.ndarray:
+    """How strongly the text reads against the thumbs, for texts of 8+ words; -1 elsewhere."""
+    s = p3[:, 2] - p3[:, 0]
+    y = np.array([r["label"] for r in rows])
+    words = np.array([len(r["text"].split()) >= 8 for r in rows])
+    return np.where(words, np.where(y == 1, -s, s), -1.0)
+
+
 def bootstrap_auc(y, s, base, rounds=1000, seed=0):
     """95% intervals for this AUC and for its difference from the current model's, over the same reviews."""
     rng = np.random.default_rng(seed)
@@ -279,10 +300,10 @@ def available() -> list[str]:
 
 def scores_for(key: str, split: str, rows: list[dict]) -> np.ndarray:
     saved = np.load(SCORES / f"{key}.npz")
-    ids = list(saved[f"{split}_ids"])
-    if ids != [r["id"] for r in rows]:
-        sys.exit(f"{key}: scores do not match the current {split} set. Score it again.")
-    return saved[split]
+    where = {i: n for n, i in enumerate(saved[f"{split}_ids"])}
+    if any(r["id"] not in where for r in rows):
+        sys.exit(f"{key}: scores do not cover the current {split} set. Score it again.")
+    return saved[split][[where[r["id"]] for r in rows]]
 
 
 def report(split: str) -> None:
@@ -374,6 +395,25 @@ def report(split: str) -> None:
         mapped = maps[k](s_all[k])
         gap = np.mean([abs(mapped[app_of == a].mean() - y[app_of == a].mean()) for a in apps])
         print(f"  {k:16} r={np.corrcoef(mean_s, share)[0, 1]:.3f}  gap {gap:.3f}")
+    # The mismatch rule was set for the current model's score spread. For a new model, choose its cut-off on dev
+    # so that it flags no more dev reviews than the current model does, then count flags here.
+    print("\nMismatch flags (8+ words, rating and text disagree). 'as now': trust/text.py's 0.8 / 0.85;"
+          " 'matched': cut-off chosen on dev to flag no more than the current model does there")
+    target = mismatch(dev, scores_for(CURRENT, "dev", dev)).sum() if CURRENT in keys else None
+    y_dev_rows = dev
+    for k in keys:
+        p_dev = scores_for(k, "dev", dev)
+        cut = 0.8
+        if target is not None:
+            disagree = disagreement(y_dev_rows, p_dev)
+            for c in np.arange(0.8, 1.0, 0.0005):
+                if (disagree > c).sum() <= target:
+                    cut = float(c)
+                    break
+        now = mismatch(rows, p3[k])
+        matched = disagreement(rows, p3[k]) > cut
+        print(f"  {k:16} as now {now.sum():4} ({now.mean():.2%})   matched cut {cut:.4f}: {matched.sum():4} "
+              f"({matched.mean():.2%}), of them thumbs up {int((matched & (y == 1)).sum())}")
     (HERE / f"report-{split}.json").write_text(json.dumps(summary, indent=1), encoding="utf8")
     if split == "test":
         other_report(keys)

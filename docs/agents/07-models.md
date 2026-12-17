@@ -32,7 +32,18 @@ My metric code reproduces the earlier figures from the scores stored in the data
 
 ## Checked with numbers
 
-Not yet.
+### Part 2, first run: the original script, unchanged
+
+`research/ai_text_benchmark.py` as committed ran without error (exit 0) with `fakespot-ai/roberta-base-ai-text-detection-v1`. Its output is in `var/research/ai_text/original-run.txt`. Its own design picks a threshold per length bucket at the 99th percentile of the calibration games and checks it on the others:
+
+| Words | Threshold | False alarms, held-out Steam (n) | DeepSeek caught | GLM caught |
+|---|---|---|---|---|
+| 1-19 | 0.81 | 1.3% (2,854) | 1.6% | 0.4% |
+| 20-49 | 0.86 | 1.7% (406) | 10.9% | 3.6% |
+| 50-99 | 0.98 | 1.9% (157) | 27.8% | 11.3% |
+| 100+ | 0.84 | **9.0%** (111) | 80.4% | 44.9% |
+
+Two problems made me extend it rather than trust it: it takes only the newest reviews before 30 Nov 2022, which fall in the autumn sale and are mostly short (476 of 6,958 have 50+ words, so the buckets production actually scores hold 111 to 157 texts), and it never measures production's own threshold (0.99) and rules (50+ words, English test). The rewritten script keeps the same game split and data sources but samples four periods from 2018 to 2022, applies production's skip rules, and reports false alarms at 0.99.
 
 ## Known gaps
 
