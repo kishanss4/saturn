@@ -34,5 +34,9 @@ const signalNames: Record<string, string> = {
   copied_text: "Same text as others",
   surge: "Posted during a surge",
   ai_text: "Reads like AI text",
+  instruction_override: "Tells AI readers to drop instructions",
+  agent_command: "Gives orders to AI readers",
+  fake_structure: "Imitates system text",
+  hidden_text: "Hidden text",
 };
 export const signalName = (code: string) => signalNames[code] ?? code;

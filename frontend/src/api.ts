@@ -78,6 +78,29 @@ export interface SafetyReport {
   kind: "physical" | "software" | "media"; checked_at: string | null; unread: number;
   hazards: HazardGroup[]; records: OfficialRecord[]; records_error: string | null; series: Series[];
 }
+export interface Theme {
+  id: number; name: string; words: string[]; accounts: number; reviews: number; sentiment: number | null;
+  sentences: { positive: number; negative: number; total: number };
+  examples: { review_id: number; position: number; text: string }[];
+}
+export interface ThemeReport { checked_at: string | null; sentences: number; in_theme: number; themes: Theme[] }
+export interface Change {
+  theme: { id: number; name: string } | null; since: string; last_before: string; day: string; until: string;
+  before: number; after: number; reviews_before: number; reviews_after: number; p: number;
+  moves: { theme: { id: number; name: string } | null; before: number; after: number }[];
+}
+export interface Changes { checked_at: string | null; complete_periods: boolean; changes: Change[] }
+export interface Answer {
+  covered: boolean; accounts: number; message?: string;
+  sentiment: { positive: number; mixed: number; negative: number };
+  matches: {
+    review_id: number; position: number; text: string; language: string | null; sentiment: number | null;
+    similarity: number;
+  }[];
+}
+export interface Question {
+  id: number; subject_id: number; text: string; done: boolean; result: Answer | null; error: string | null;
+}
 export interface Upload { name: string; found: number; added: number; subject_id: number }
 export interface Check { id: number; done: boolean; result: CheckResult | null; error: string | null }
 

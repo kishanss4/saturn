@@ -7,6 +7,7 @@ import { count, day, percent, plural, signalName } from "./format";
 import { ReviewCard, TierBadge, tierNames } from "./ReviewCard";
 import { Ring, type RingPoint } from "./Ring";
 import { Safety } from "./Safety";
+import { Ask, OpinionChanges, Themes } from "./Understanding";
 
 const stages: Record<string, string> = {
   queued: "Waiting for the worker",
@@ -15,6 +16,7 @@ const stages: Record<string, string> = {
   "ai text": "Checking for AI text",
   trust: "Comparing reviews and accounts",
   safety: "Looking for reports of harm",
+  themes: "Finding what people talk about",
 };
 const tiers: Tier[] = ["strong", "some", "clear"];
 const isActive = (run: Run | null | undefined) => run?.status === "queued" || run?.status === "running";
@@ -50,7 +52,7 @@ export function Product() {
   const product = useQuery({ queryKey: ["product", id], queryFn: () => get<SubjectDetail>(`/subjects/${id}`) });
   const ring = useQuery({ queryKey: ["ring", id], queryFn: () => get<RingPoint[]>(`/subjects/${id}/ring`) });
   const refresh = () => {
-    for (const key of ["product", "ring", "reviews", "safety"]) client.invalidateQueries({ queryKey: [key, id] });
+    for (const key of ["product", "ring", "reviews", "safety", "themes", "changes"]) client.invalidateQueries({ queryKey: [key, id] });
   };
   const run = useLiveRun(product.data?.run, refresh);
   const rerun = useMutation({
@@ -160,6 +162,8 @@ export function Product() {
 
             <section><Safety id={id!} noun={noun} onRead={(hazard) => pick("hazard", hazard)} /></section>
 
+            <section><Themes id={id!} noun={noun} onPick={(theme) => pick("theme", String(theme))} /></section>
+
             {rated && overview.trend.points.length > 1 && (
               <section>
                 <h2 className="heading">How opinion has moved</h2>
@@ -170,6 +174,11 @@ export function Product() {
                 <Trend points={overview.trend.points} unit={overview.trend.unit} surges={trust.surges ?? []} />
               </section>
             )}
+
+            <section className="grid gap-x-16 gap-y-12 lg:grid-cols-2">
+              <OpinionChanges id={id!} noun={noun} />
+              <Ask id={id!} noun={noun} />
+            </section>
 
             <section className="grid gap-x-16 gap-y-12 lg:grid-cols-2">
               <div>
@@ -397,11 +406,13 @@ function Explorer({ id, noun, filters, setFilters }: {
         ])}
         {picker("tier", "Trust", [["", "Any level"], ...tiers.map((tier): [string, string] => [tier, tierNames[tier]])])}
         {picker("sort", "Order", [["", "Newest first"], ["risk", "Most signals first"]])}
-        {(value("signal") || value("cluster") || value("hazard")) && (
+        {(value("signal") || value("cluster") || value("hazard") || value("theme")) && (
           <p className="text-sm">
             Only showing{" "}
             {value("hazard")
               ? "reports of harm"
+              : value("theme")
+              ? "one theme"
               : value("signal") ? signalName(value("signal")).toLowerCase() : "matching text"}.{" "}
             <button className="link" onClick={() => setFilters({}, { replace: true, preventScrollReset: true })}>
               Show all
