@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     database_url: str
     author_hash_key: str
     capture_token: str = ""  # empty: the browser extension cannot send pages
+    # Set on a public server: only someone with this key can make it collect or read uploads.
+    # Empty, as on your own computer, means anyone who can reach the API may.
+    owner_key: str = ""
     allowed_hosts: list[str] = ["127.0.0.1", "localhost"]
     device: str = "auto"
     model_dir: Path = ROOT / "var" / "models"

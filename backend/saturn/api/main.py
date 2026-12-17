@@ -3,6 +3,7 @@ import hmac
 import json
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
@@ -16,7 +17,7 @@ from pydantic import (
     StringConstraints,
     ValidationError,
 )
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, joinedload
 from starlette.concurrency import run_in_threadpool
@@ -99,13 +100,37 @@ def found(session: Session, table, key: int):
     return row
 
 
+OWNER_ONLY = (
+    "On this public site only the owner can start analyses. Enter the owner key, or run SATURN yourself."
+)
+CROWDED = "Many requests are already waiting for the analysis machine. Try again later."
+WAITING = 30  # unanswered questions or checks; more would only pile up while the worker is off
+ONLINE = timedelta(minutes=2)  # a worker that has not checked in for longer is gone
+
+
+def owner_only(x_saturn_owner: Annotated[str, Header()] = "") -> None:
+    key = settings().owner_key
+    if key and not hmac.compare_digest(key.encode(), x_saturn_owner.encode()):
+        raise HTTPException(403, OWNER_ONLY)
+
+
+def not_crowded(session: Session, model) -> None:
+    waiting = select(func.count()).select_from(model).where(model.result.is_(None), model.error.is_(None))
+    if session.scalar(waiting) >= WAITING:
+        raise HTTPException(429, CROWDED)
+
+
 @api.get("/api/health")
 def health(session: Db):
-    session.execute(select(1))
-    return {"ok": True}
+    beat = session.scalar(text("select max(last_heartbeat) from procrastinate_workers"))
+    return {
+        "ok": True,
+        "owner_required": bool(settings().owner_key),
+        "worker_online": beat is not None and datetime.now(UTC) - beat < ONLINE,
+    }
 
 
-@api.get("/api/search")
+@api.get("/api/search", dependencies=[Depends(owner_only)])
 def search(q: Annotated[str, Query(min_length=2, max_length=100)]):
     found, errors = [], []
     with Fetcher() as fetcher:
@@ -121,7 +146,7 @@ def search(q: Annotated[str, Query(min_length=2, max_length=100)]):
     return found
 
 
-@api.post("/api/analyses", status_code=202)
+@api.post("/api/analyses", status_code=202, dependencies=[Depends(owner_only)])
 def start(request: AnalysisRequest, session: Db):
     matched = registry.match(request.query)
     if not matched:
@@ -204,7 +229,7 @@ def capture(session: Db, page: Capture = limited(Capture)):  # noqa: B008
     return receive(session, "capture", lambda: extract_capture(page.html, page.url))
 
 
-@api.post("/api/files", status_code=202)
+@api.post("/api/files", status_code=202, dependencies=[Depends(owner_only)])
 def upload(session: Db, file: Upload = limited(Upload)):  # noqa: B008
     return receive(session, "file", lambda: read_file(file.name, file.content))
 
@@ -331,6 +356,7 @@ def opinion_changes(subject_id: int, session: Db):
 @api.post("/api/subjects/{subject_id}/questions", status_code=202)
 def ask(subject_id: int, request: QuestionRequest, session: Db):
     found(session, Subject, subject_id)
+    not_crowded(session, Question)
     question = Question(subject_id=subject_id, text=request.text)
     session.add(question)
     session.flush()
@@ -479,6 +505,7 @@ def lab():
 
 @api.post("/api/checks", status_code=202)
 def start_check(request: CheckRequest, session: Db):
+    not_crowded(session, TextCheck)
     check = TextCheck(text=request.text)
     session.add(check)
     session.flush()

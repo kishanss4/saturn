@@ -7,10 +7,11 @@ import { count, day, percent, plural, signalName } from "./format";
 import { ReviewCard, TierBadge, tierNames } from "./ReviewCard";
 import { Ring, type RingPoint } from "./Ring";
 import { Safety } from "./Safety";
+import { WaitingNote } from "./Status";
 import { Ask, OpinionChanges, Themes } from "./Understanding";
 
 const stages: Record<string, string> = {
-  queued: "Waiting for the worker",
+  queued: "Waiting for the analysis machine",
   collecting: "Collecting reviews",
   sentiment: "Reading how each one feels",
   "ai text": "Checking for AI text",
@@ -97,6 +98,7 @@ export function Product() {
             {rerun.error && <p role="alert" className="mt-3">{rerun.error.message}</p>}
             {run?.status === "failed" && <p role="alert" className="mt-3">The last collection stopped. {run.error}</p>}
             {run && isActive(run) && ready && <div className="mt-5"><Progress run={run} /></div>}
+            <WaitingNote waiting={run?.status === "queued"} />
           </header>
           {ready && (
             <div className="w-60">

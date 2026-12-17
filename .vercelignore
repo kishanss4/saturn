@@ -1,0 +1,12 @@
+# Never upload the local database, the models or research data.
+var/
+research/
+extension/
+.venv/
+**/__pycache__/
+backend/tests/
+docs/agents/
+.env
+.env.*
+frontend/node_modules/
+frontend/dist/
