@@ -23,3 +23,6 @@ var/
 
 # Claude Code settings and skills, kept local
 .claude/
+
+.vercel
+.env*

@@ -4,6 +4,11 @@
     python dev.py test     run the tests and the linter
     python dev.py stop     stop the database
 
+The public site (Vercel, with its database on Neon) is served from the same code:
+
+    python dev.py publish  copy this machine's analysed products to the online database
+    python dev.py online   analyse for the public site: this machine's worker takes its jobs
+
 SATURN uses its own PostgreSQL cluster in var/, on port 54329, so it does not
 touch any other database on this machine.
 """
@@ -131,6 +136,47 @@ def up() -> None:
                 process.terminate()
 
 
+def setting(name: str) -> str:
+    for line in ENV.read_text(encoding="utf8").splitlines():
+        if line.startswith(f"{name}=") and line.split("=", 1)[1].strip():
+            return line.split("=", 1)[1].strip()
+    sys.exit(f"Set {name} in .env first.")
+
+
+def online_url() -> tuple[str, str]:
+    """The online database as libpq and as SQLAlchemy want it."""
+    url = setting("ONLINE_DATABASE_URL").replace("postgresql+psycopg://", "postgresql://")
+    if "-pooler" in url:
+        sys.exit("Use Neon's direct connection string: the worker cannot listen for jobs through the pooler.")
+    return url, url.replace("postgresql://", "postgresql+psycopg://", 1)
+
+
+def publish() -> None:
+    """Replace the online database with a copy of this one. Jobs and their history stay behind."""
+    ensure_environment()
+    start_database()
+    libpq, _ = online_url()
+    local = f"postgresql://saturn:{password()}@127.0.0.1:{PORT}/saturn"
+    with tempfile.TemporaryDirectory() as folder:
+        dump = Path(folder) / "saturn.dump"
+        run(pg("pg_dump"), "--format=custom", "--no-owner", "--no-acl",
+            "--exclude-table-data=procrastinate_*", f"--file={dump}", local)
+        run(pg("pg_restore"), "--clean", "--if-exists", "--no-owner", "--no-acl", "--single-transaction",
+            f"--dbname={libpq}", dump)
+    print("The online database now holds a copy of this machine's products.")
+
+
+def online() -> None:
+    """The worker, taking jobs from the online database, so the public site can analyse."""
+    ensure_environment()
+    _, url = online_url()
+    print("Taking jobs for the public site. Ctrl+C stops; queued jobs wait for the next start.", flush=True)
+    try:
+        run(PYTHON, "-m", "saturn.cli", "worker", cwd=ROOT / "backend", env={**os.environ, "DATABASE_URL": url})
+    except KeyboardInterrupt:
+        pass
+
+
 def test() -> None:
     ensure_environment()
     start_database()
@@ -145,7 +191,7 @@ def stop() -> None:
 
 
 if __name__ == "__main__":
-    commands = {"up": up, "test": test, "stop": stop}
+    commands = {"up": up, "test": test, "stop": stop, "publish": publish, "online": online}
     if len(sys.argv) < 2 or sys.argv[1] not in commands:
         sys.exit(__doc__)
     try:

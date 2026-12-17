@@ -101,15 +101,26 @@ export interface Answer {
 export interface Question {
   id: number; subject_id: number; text: string; done: boolean; result: Answer | null; error: string | null;
 }
+export interface Health { ok: boolean; owner_required: boolean; worker_online: boolean }
 export interface Upload { name: string; found: number; added: number; subject_id: number }
 export interface Check { id: number; done: boolean; result: CheckResult | null; error: string | null }
+
+const OWNER_KEY = "saturn-owner-key";
+/** The owner's key on the public site, kept in this browser only. */
+export const ownerKey = {
+  get: () => localStorage.getItem(OWNER_KEY) ?? "",
+  set: (key: string) => (key ? localStorage.setItem(OWNER_KEY, key) : localStorage.removeItem(OWNER_KEY)),
+};
 
 const UNREACHABLE = "Can't reach the Saturn server. Check that it is running.";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(`/api${path}`, init);
+    const key = ownerKey.get();
+    const headers = new Headers(init?.headers);
+    if (key) headers.set("X-Saturn-Owner", key);
+    response = await fetch(`/api${path}`, { ...init, headers });
   } catch {
     throw new Error(UNREACHABLE);
   }

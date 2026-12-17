@@ -1,0 +1,13 @@
+# The web API as deployed on Vercel: no AI models, no scikit-learn. The analysis worker,
+# with the full backend/pyproject.toml, runs on the owner's computer.
+fastapi
+python-multipart
+pydantic-settings
+sqlalchemy>=2.1
+psycopg[binary,pool]
+procrastinate>=3.12
+httpx
+beautifulsoup4
+lxml
+protego
+numpy
