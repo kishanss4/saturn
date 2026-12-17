@@ -45,7 +45,8 @@ Open http://127.0.0.1:5173. The first run creates a private database in `var/`, 
 | `python dev.py test` | Runs the linter and the tests |
 | `python dev.py stop` | Stops the database |
 
-There are no user accounts yet, so SATURN only listens on your own machine. Do not put it on the internet as it is.
+The public site, https://saturn-indol-one.vercel.app, runs the same code on Vercel and Neon, with new
+analyses done by the owner's computer. How it is deployed, and the branch rules, are in docs/DEPLOY.md.
 
 ## For AI agents
 
