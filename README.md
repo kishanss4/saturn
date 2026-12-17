@@ -47,6 +47,28 @@ Open http://127.0.0.1:5173. The first run creates a private database in `var/`, 
 
 There are no user accounts yet, so SATURN only listens on your own machine. Do not put it on the internet as it is.
 
+## For AI agents
+
+SATURN can serve review evidence to an AI assistant over MCP. With the API running, add this server to
+the assistant's MCP settings:
+
+```json
+{
+  "mcpServers": {
+    "saturn": {
+      "command": "D:/SATURN Project/.venv/Scripts/python",
+      "args": ["-m", "saturn.agents.mcp"],
+      "cwd": "D:/SATURN Project/backend",
+      "env": { "SATURN_API": "http://127.0.0.1:8000" }
+    }
+  }
+}
+```
+
+Its tools are read-only: `find_product`, `product_evidence`, `hazard_reports` and `check_text`. Review
+text is written by strangers, so quotes are left out unless the agent asks for them, and then they come
+marked as untrusted. `check_text` reports text that tries to give orders to an AI reader.
+
 ## Layout
 
 ```
@@ -56,6 +78,8 @@ backend/saturn/
   analysis/    sentiment models
   trust/       the trust checks and how they combine
   insights/    the numbers behind the product page
+  understand/  themes, changes in opinion, and answers from review sentences
+  agents/      evidence and the MCP server for AI assistants
   jobs/        the background pipeline
   api/         web API
 frontend/src/  the website

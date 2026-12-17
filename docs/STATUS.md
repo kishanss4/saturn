@@ -46,3 +46,15 @@ Updated 2026-12-12. Read this first when picking the work up again.
 - Full suite: 555 passed, ruff clean (2026-12-17).
 - Next: restart the API and worker, run real products through the themes stage, then the site sections
   (themes, "when opinion moved", ask box, hostile signal names, "themes" stage name).
+
+### Later the same day
+
+- The product page shows "What people talk about" (themes; a click filters the reviews), "When opinion
+  moved" and "Ask the reviews". Checked in Edge on desktop and phone widths, no console errors.
+- Themes stage on real data: Helldivers 2, first full read of 7,782 sentences in 172 s (47% in a theme);
+  Tesla Model 3 in 59 s (71%). Later runs read only new reviews.
+- Playwright is installed in `.venv` for browser checks; it drives the installed Edge (`channel="msedge"`).
+- The campaigns and models agents were resumed after the usage limit; integrate their "Integration
+  needed" sections when they report.
+- Next: hostile-text lab re-run on trust-4, docs/TRUST.md and the HLD build table, case files and
+  watches (LLD 6).
