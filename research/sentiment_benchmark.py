@@ -296,6 +296,8 @@ def report(split: str) -> None:
     s_all = {k: p[:, 2] - p[:, 0] for k, p in p3.items()}
     s_dev = {k: (lambda p: p[:, 2] - p[:, 0])(scores_for(k, "dev", dev)) for k in keys}
     base = s_all.get(CURRENT)
+    thresholds = {k: best_threshold(s_dev[k], y_dev) for k in keys}
+    maps = {k: platt(s_dev[k], y_dev) for k in keys}
 
     print(f"{split}: {len(rows)} reviews, {len({r['app'] for r in rows})} games, thumbs up {y.mean():.1%}")
     print("Fitted on dev: the threshold for 'F1 tuned' and the map for 'ECE mapped'.\n")
@@ -311,8 +313,8 @@ def report(split: str) -> None:
         print(header)
         for k in keys:
             s = s_all[k][mask]
-            threshold = best_threshold(s_dev[k], y_dev)
-            mapped = platt(s_dev[k], y_dev)(s)
+            threshold = thresholds[k]
+            mapped = maps[k](s)
             p_raw = (1 + s) / 2
             auc = auc_of(yy, s)
             (lo, hi), (dlo, dhi) = bootstrap_auc(yy, s, None if k == CURRENT or base is None else base[mask])
@@ -369,7 +371,7 @@ def report(split: str) -> None:
           "the dev map")
     for k in keys:
         mean_s = np.array([s_all[k][app_of == a].mean() for a in apps])
-        mapped = platt(s_dev[k], y_dev)(s_all[k])
+        mapped = maps[k](s_all[k])
         gap = np.mean([abs(mapped[app_of == a].mean() - y[app_of == a].mean()) for a in apps])
         print(f"  {k:16} r={np.corrcoef(mean_s, share)[0, 1]:.3f}  gap {gap:.3f}")
     (HERE / f"report-{split}.json").write_text(json.dumps(summary, indent=1), encoding="utf8")

@@ -111,14 +111,16 @@ def find(
         )
         found.append(campaign)
         how = "within 48 hours of each other, or in the same words" if campaign.wording else "within 48 hours"
-        signal = Signal(
-            "ring",
-            NETWORK,
-            WEIGHT,
-            f"One of {campaign.accounts} accounts that kept reviewing the same products {how}: "
-            f"{len(campaign.products)} products, among those SATURN has collected.",
-        )
-        signals.update({r: (campaign.number, signal) for r in reviews})
+        for own in _by_account(linked, slots).values():
+            signal = Signal(
+                "ring",
+                NETWORK,
+                WEIGHT,
+                f"One of {campaign.accounts} accounts that reviewed the same products {how}. "
+                f"This account did so on {len(own)} of the group's {len(campaign.products)} products. "
+                "SATURN sees only the products it has collected.",
+            )
+            signals.update({r: (campaign.number, signal) for n in own for r in slots.reviews[n]})
     return found, signals
 
 
@@ -256,6 +258,13 @@ def _encode(left: np.ndarray, right: np.ndarray, size: int) -> np.ndarray:
     low, high = np.minimum(left, right).astype(np.int64), np.maximum(left, right).astype(np.int64)
     different = low != high
     return low[different] * size + high[different]
+
+
+def _by_account(linked: list[int], slots: _Slots) -> dict[int, list[int]]:
+    mine = defaultdict(list)
+    for n in linked:
+        mine[int(slots.account[n])].append(n)
+    return mine
 
 
 def _groups(first: np.ndarray, second: np.ndarray, size: int) -> list[list[int]]:
