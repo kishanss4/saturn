@@ -7,6 +7,7 @@ import { Home } from "./Home";
 import { LabPage } from "./Lab";
 import { Product } from "./Product";
 import { Reviewer } from "./Reviewer";
+import { SiteStatus } from "./Status";
 import "./styles.css";
 
 function Layout() {
@@ -22,6 +23,7 @@ function Layout() {
         <NavLink to="/" end className={tab}>Products</NavLink>
         <NavLink to="/check" className={tab}>Check one review</NavLink>
         <NavLink to="/lab" className={tab}>Lab</NavLink>
+        <SiteStatus />
       </nav>
       <main className="flex flex-1 flex-col"><Outlet /></main>
       <ScrollRestoration />

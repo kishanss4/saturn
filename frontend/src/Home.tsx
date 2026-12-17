@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type FormEvent, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { type Found, type Run, type SubjectSummary, type Upload, get, post } from "./api";
+import { type Found, type Run, type SubjectSummary, type Upload, get, ownerKey, post } from "./api";
 import { count, percent, plural } from "./format";
 import { Ring, type RingPoint } from "./Ring";
+import { useHealth } from "./Status";
 
 const looksLikeProduct = (text: string) => /^https?:\/\//i.test(text) || /^\d+$/.test(text);
 
@@ -27,6 +28,7 @@ function emptyRings(): RingPoint[] {
 
 export function Home() {
   const navigate = useNavigate();
+  const health = useHealth();
   const [text, setText] = useState("");
   const [limit, setLimit] = useState(1000);
   const subjects = useQuery({ queryKey: ["subjects"], queryFn: () => get<SubjectSummary[]>("/subjects") });
@@ -117,6 +119,12 @@ export function Home() {
                 />
               </label>
             </p>
+            {health.data?.owner_required && !ownerKey.get() && (
+              <p className="mt-4 max-w-[52ch] text-sm text-muted">
+                This is the public site, so new analyses are started by its owner. Explore the products below, or run
+                SATURN on your own computer to analyse anything.
+              </p>
+            )}
             {error && <p role="alert" className="mt-4">{error.message}</p>}
             {search.data && search.data.length > 0 && (
               <ul className="mt-3 max-h-80 overflow-auto rounded-md bg-raised py-1">

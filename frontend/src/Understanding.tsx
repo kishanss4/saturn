@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { type Answer, type Changes, type Question, type ThemeReport, get, post } from "./api";
 import { moodColor } from "./charts";
+import { WaitingNote } from "./Status";
 import { count, day, percent, plural } from "./format";
 
 const SHOWN = 8;
@@ -184,6 +185,7 @@ export function Ask({ id, noun }: { id: string; noun: string }) {
         />
         <button className="button" disabled={waiting}>{waiting ? "Reading…" : "Ask"}</button>
       </form>
+      <WaitingNote waiting={waiting} />
       {ask.error && <p role="alert" className="mt-3">{ask.error.message}</p>}
       {question.data?.error && <p role="alert" className="mt-3">{question.data.error}</p>}
       <div aria-live="polite">{result && <AnswerView result={result} noun={noun} />}</div>

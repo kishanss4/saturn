@@ -4,15 +4,19 @@ import re
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import cache
 from itertools import groupby
 from math import log
 from os.path import commonprefix
+from typing import TYPE_CHECKING
 
 import numpy as np
-from sklearn.cluster import KMeans
-from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
-from sklearn.metrics import silhouette_score
-from threadpoolctl import threadpool_limits
+
+if TYPE_CHECKING:
+    from sklearn.cluster import KMeans
+
+# scikit-learn is imported only where groups are found, so the web API, which reads stored
+# themes, loads without it.
 
 from saturn.trust.score import STRONG
 
@@ -32,7 +36,7 @@ COMMON = 0.04  # share of accounts below which a word is too rare to be in a nam
 SEED = 0
 
 # Judgements and filler say how people feel, not what the theme is about.
-VAGUE = ENGLISH_STOP_WORDS | set(
+JUDGEMENTS = set(
     """game games gameplay product products play played playing plays player good great best better bad worse
     worst amazing awesome cool nice perfect love loved loving like liked enjoy enjoyed hate hated fun funny
     recommend recommended worth really just very much lot lots thing things way ways time times got get gets
@@ -44,7 +48,7 @@ VAGUE = ENGLISH_STOP_WORDS | set(
     video different today ago finally especially""".split()
 )
 # LIFT removes most function words in any language. These slip through when few reviews share a language.
-VAGUE |= set(
+FUNCTION_WORDS = set(
     """не но на что это как для все так мне его она они вы ты мы уже есть был была очень просто если или
     только el la los las un una que de del en es por para con no se lo su muy más mas pero este esta como si
     al o os as um uma do da dos das em não nao é e com mais muito mas isso esse essa eu você ser foi
@@ -53,6 +57,14 @@ VAGUE |= set(
     ve bir bu çok için ama da de ne gibi daha en olan var yok
     nie się jest to na że ale jak do tak już tylko bardzo mi za""".split()
 )
+
+
+@cache
+def vague() -> frozenset[str]:
+    from sklearn.feature_extraction.text import ENGLISH_STOP_WORDS
+
+    return frozenset(ENGLISH_STOP_WORDS | JUDGEMENTS | FUNCTION_WORDS)
+
 
 HAN = re.compile(r"[\u3400-\u9fff]+")
 NO_SPACES = re.compile(r"[\u3400-\u9fff]+|[\u30a0-\u30ff]+|[\u3040-\u309f]+")
@@ -140,6 +152,8 @@ def _group(vectors: np.ndarray, informative: np.ndarray) -> tuple[np.ndarray, np
     pool = centred[informative]
     sample = pool[np.random.default_rng(SEED).permutation(len(pool))[:SAMPLE]]
     most = max(2, len(pool) // (FILL * LEAST))
+    from threadpoolctl import threadpool_limits
+
     # One thread: several add up in varying order, and the grouping could differ between runs.
     with threadpool_limits(1):
         centres = _cluster(pool, _count(sample, most)).cluster_centers_
@@ -148,12 +162,16 @@ def _group(vectors: np.ndarray, informative: np.ndarray) -> tuple[np.ndarray, np
     return np.where(closeness.max(1) >= NEAR, closeness.argmax(1), -1), centred
 
 
-def _cluster(vectors: np.ndarray, count: int) -> KMeans:
+def _cluster(vectors: np.ndarray, count: int) -> "KMeans":
+    from sklearn.cluster import KMeans
+
     return KMeans(count, n_init=1, max_iter=100, random_state=SEED).fit(vectors)
 
 
 def _count(sample: np.ndarray, most: int) -> int:
     """How many groups to look for. Never more than the sentences can fill."""
+    from sklearn.metrics import silhouette_score
+
     scores = {}
     for count in [c for c in COUNTS if c <= most] or [most]:
         if count < len(sample):
@@ -204,7 +222,7 @@ def _name(
         rate = (len(who) + 0.5) / (len(everyone[True]) + 1)
         lift = rate / ((len(users[False][word]) + 0.5) / (len(everyone[False]) + 1))
         if lift >= LIFT and len(who) >= max(3, COMMON * len(everyone[True])):
-            if word not in VAGUE and "'" not in word and not _of_product(word, product):
+            if word not in vague() and "'" not in word and not _of_product(word, product):
                 scored.append((len(who) * log(lift), word))
 
     strength_floor = WEAK * max(scored, default=(0, ""))[0]
