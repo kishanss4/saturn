@@ -1,0 +1,128 @@
+200 random worlds, no ring: 0 groups in all, in 0 worlds
+8 accounts, 5 mid-popular products: ring found whole in 100 of 100; outsiders pulled in 1; other groups 0
+8 accounts, the 5 most popular products: ring found whole in 100 of 100; outsiders pulled in 1; other groups 0
+4 accounts, 5 mid-popular products: ring found whole in 100 of 100; outsiders pulled in 4; other groups 0
+8 accounts, 3 mid-popular products: ring found whole in 100 of 100; outsiders pulled in 3; other groups 0
+8 accounts, 2 mid-popular products: ring found whole in 100 of 100; outsiders pulled in 0; other groups 0
+8 accounts, 5 products, spread over 5 days: ring found whole in 92 of 100; outsiders pulled in 7; other groups 0
+
+Real database: 11022 named reviews, 10987 accounts, 34 with 2 or more products, 117 pairs sharing 2 or more products
+Bar from shuffled data (99.9th percentile of pair weights): 0.270
+  0.270 below  26826e8d 40abcb5e: Portal 2 48h apart; Stardew Valley 33h apart
+  0.270 below  3852985e 5d7d8f68: Portal 2 39h apart; Stardew Valley 39h apart
+  0.270 below  3852985e 56d897c3: Portal 2 14h apart; Stardew Valley 14h apart
+  0.270 below  3852985e 40abcb5e: Portal 2 13h apart; Stardew Valley 13h apart
+  0.270 below  3f6cec27 63a2d609: Portal 2 25h apart; Stardew Valley 25h apart
+  0.270 below  3f6cec27 43e4cd0d: Portal 2 32h apart; Stardew Valley 31h apart
+  0.270 below  40abcb5e 56d897c3: Portal 2 27h apart; Stardew Valley 26h apart
+  0.270 below  56d897c3 5d7d8f68: Portal 2 25h apart; Stardew Valley 25h apart
+  0.270 below  63a2d609 7bc2e453: Portal 2 25h apart; Stardew Valley 25h apart
+  0.270 below  63a2d609 7af9d049: Portal 2 24h apart; Stardew Valley 24h apart
+  0.270 below  7af9d049 7bc2e453: Portal 2 0h apart; Stardew Valley 1h apart
+  0.270 below  26826e8d fbdec1e6: Portal 2 37h apart; No Man's Sky 11h apart
+  0.270 below  26826e8d 33a99bcf: Portal 2 10h apart; No Man's Sky 17h apart
+  0.270 below  33a99bcf fbdec1e6: Portal 2 47h apart; No Man's Sky 6h apart
+  0.270 below  70e42cb1 b638c3e5: Portal 2 7h apart; No Man's Sky 16h apart
+  0.270 below  b4f35d51 cb30b630: Portal 2 13h apart; No Man's Sky 14h apart
+  0.270 below  2b69769a 6485d4e2: Grand Theft Auto V L 23h apart; Stardew Valley 23h apart
+  0.270 below  6485d4e2 9cdc497b: Grand Theft Auto V L 43h apart; Stardew Valley 43h apart
+  0.250 below  af4ffbcd e82d243c: Stardew Valley 18h apart; No Man's Sky 17h apart
+  0.145 below  26826e8d 4d275b5e: Portal 2 20h apart; Stardew Valley 135h apart
+  0.145 below  26826e8d 43e4cd0d: Portal 2 35h apart; Stardew Valley 51h apart
+  0.145 below  3f6cec27 4d275b5e: Portal 2 47h apart; Stardew Valley 52h apart
+  0.145 below  43e4cd0d 4d275b5e: Portal 2 15h apart; Stardew Valley 83h apart
+  0.145 below  b4f35d51 fbdec1e6: Portal 2 26h apart; No Man's Sky 67h apart
+  0.145 below  cb30b630 fbdec1e6: Portal 2 13h apart; No Man's Sky 54h apart
+  0.145 below  9cdc497b d251fdec: Grand Theft Auto V L 17h apart; Stardew Valley 97h apart
+  0.125 below  26826e8d d666279a: Stardew Valley 27h apart; No Man's Sky 226h apart
+  0.125 below  26826e8d 3852985e: Portal 2 61h apart; Stardew Valley 45h apart
+  0.125 below  2b69769a d251fdec: Grand Theft Auto V L 83h apart; Stardew Valley 32h apart
+  0.125 below  3118b5f9 c0b5af5e: Portal 2 57h apart; Stardew Valley 15h apart
+  0.125 below  4d275b5e 7bc2e453: Portal 2 97h apart; Stardew Valley 2h apart
+  0.125 below  4d275b5e 7af9d049: Portal 2 96h apart; Stardew Valley 3h apart
+  0.125 below  4d275b5e 63a2d609: Portal 2 72h apart; Stardew Valley 27h apart
+  0.125 below  26826e8d cb30b630: Portal 2 49h apart; No Man's Sky 42h apart
+  0.000 below  03336c56 fb861bdb: No Man's Sky 96h apart; HELLDIVERS™ 2 96h apart
+  0.000 below  03336c56 42fc4efe: No Man's Sky 49h apart; HELLDIVERS™ 2 209h apart
+  0.000 below  26826e8d e82d243c: Stardew Valley 94h apart; No Man's Sky 72h apart
+  0.000 below  26826e8d af4ffbcd: Stardew Valley 112h apart; No Man's Sky 89h apart
+  0.000 below  26826e8d c0b5af5e: Portal 2 231h apart; Stardew Valley 143h apart
+  0.000 below  26826e8d b638c3e5: Portal 2 140h apart; No Man's Sky 137h apart
+  0.000 below  26826e8d b4f35d51: Portal 2 63h apart; No Man's Sky 56h apart
+  0.000 below  26826e8d 7bc2e453: Portal 2 117h apart; Stardew Valley 133h apart
+  0.000 below  26826e8d 7af9d049: Portal 2 117h apart; Stardew Valley 132h apart
+  0.000 below  26826e8d 70e42cb1: Portal 2 147h apart; No Man's Sky 154h apart
+  0.000 below  26826e8d 63a2d609: Portal 2 92h apart; Stardew Valley 108h apart
+  0.000 below  26826e8d 5d7d8f68: Portal 2 99h apart; Stardew Valley 84h apart
+  0.000 below  26826e8d 56d897c3: Portal 2 75h apart; Stardew Valley 59h apart
+  0.000 below  26826e8d 3f6cec27: Portal 2 67h apart; Stardew Valley 82h apart
+  0.000 below  26826e8d 3118b5f9: Portal 2 174h apart; Stardew Valley 159h apart
+  0.000 below  2b69769a 9cdc497b: Grand Theft Auto V L 66h apart; Stardew Valley 65h apart
+  0.000 below  3118b5f9 7bc2e453: Portal 2 291h apart; Stardew Valley 291h apart
+  0.000 below  3118b5f9 7af9d049: Portal 2 291h apart; Stardew Valley 291h apart
+  0.000 below  3118b5f9 63a2d609: Portal 2 267h apart; Stardew Valley 267h apart
+  0.000 below  3118b5f9 5d7d8f68: Portal 2 75h apart; Stardew Valley 75h apart
+  0.000 below  3118b5f9 56d897c3: Portal 2 99h apart; Stardew Valley 100h apart
+  0.000 below  3118b5f9 4d275b5e: Portal 2 195h apart; Stardew Valley 293h apart
+  0.000 below  3118b5f9 43e4cd0d: Portal 2 209h apart; Stardew Valley 210h apart
+  0.000 below  3118b5f9 40abcb5e: Portal 2 126h apart; Stardew Valley 126h apart
+  0.000 below  3118b5f9 3f6cec27: Portal 2 241h apart; Stardew Valley 241h apart
+  0.000 below  3118b5f9 3852985e: Portal 2 113h apart; Stardew Valley 113h apart
+  0.000 below  33a99bcf cb30b630: Portal 2 59h apart; No Man's Sky 59h apart
+  0.000 below  33a99bcf b638c3e5: Portal 2 130h apart; No Man's Sky 121h apart
+  0.000 below  33a99bcf b4f35d51: Portal 2 72h apart; No Man's Sky 73h apart
+  0.000 below  33a99bcf 70e42cb1: Portal 2 137h apart; No Man's Sky 137h apart
+  0.000 below  3852985e c0b5af5e: Portal 2 170h apart; Stardew Valley 98h apart
+  0.000 below  3852985e 7bc2e453: Portal 2 178h apart; Stardew Valley 178h apart
+  0.000 below  3852985e 7af9d049: Portal 2 178h apart; Stardew Valley 177h apart
+  0.000 below  3852985e 63a2d609: Portal 2 153h apart; Stardew Valley 153h apart
+  0.000 below  3852985e 4d275b5e: Portal 2 81h apart; Stardew Valley 180h apart
+  0.000 below  3852985e 43e4cd0d: Portal 2 96h apart; Stardew Valley 96h apart
+  0.000 below  3852985e 3f6cec27: Portal 2 128h apart; Stardew Valley 128h apart
+  0.000 below  38e4cf70 988e0775: Portal 2 76h apart; HELLDIVERS™ 2 77h apart
+  0.000 below  38e4cf70 6cb573b0: Portal 2 70h apart; HELLDIVERS™ 2 82h apart
+  0.000 below  3f6cec27 c0b5af5e: Portal 2 298h apart; Stardew Valley 226h apart
+  0.000 below  3f6cec27 7bc2e453: Portal 2 50h apart; Stardew Valley 50h apart
+  0.000 below  3f6cec27 7af9d049: Portal 2 50h apart; Stardew Valley 50h apart
+  0.000 below  3f6cec27 5d7d8f68: Portal 2 166h apart; Stardew Valley 166h apart
+  0.000 below  3f6cec27 56d897c3: Portal 2 142h apart; Stardew Valley 141h apart
+  0.000 below  3f6cec27 40abcb5e: Portal 2 115h apart; Stardew Valley 115h apart
+  0.000 below  40abcb5e c0b5af5e: Portal 2 183h apart; Stardew Valley 111h apart
+  0.000 below  40abcb5e 7bc2e453: Portal 2 165h apart; Stardew Valley 165h apart
+  0.000 below  40abcb5e 7af9d049: Portal 2 165h apart; Stardew Valley 165h apart
+  0.000 below  40abcb5e 63a2d609: Portal 2 140h apart; Stardew Valley 140h apart
+  0.000 below  40abcb5e 5d7d8f68: Portal 2 52h apart; Stardew Valley 51h apart
+  0.000 below  40abcb5e 4d275b5e: Portal 2 68h apart; Stardew Valley 167h apart
+  0.000 below  40abcb5e 43e4cd0d: Portal 2 83h apart; Stardew Valley 84h apart
+  0.000 below  42fc4efe fb861bdb: No Man's Sky 145h apart; HELLDIVERS™ 2 113h apart
+  0.000 below  43e4cd0d c0b5af5e: Portal 2 266h apart; Stardew Valley 194h apart
+  0.000 below  43e4cd0d 7bc2e453: Portal 2 82h apart; Stardew Valley 81h apart
+  0.000 below  43e4cd0d 7af9d049: Portal 2 82h apart; Stardew Valley 81h apart
+  0.000 below  43e4cd0d 63a2d609: Portal 2 57h apart; Stardew Valley 57h apart
+  0.000 below  43e4cd0d 5d7d8f68: Portal 2 134h apart; Stardew Valley 135h apart
+  0.000 below  43e4cd0d 56d897c3: Portal 2 110h apart; Stardew Valley 110h apart
+  0.000 below  4d275b5e c0b5af5e: Portal 2 252h apart; Stardew Valley 278h apart
+  0.000 below  4d275b5e 5d7d8f68: Portal 2 120h apart; Stardew Valley 218h apart
+  0.000 below  4d275b5e 56d897c3: Portal 2 95h apart; Stardew Valley 194h apart
+  0.000 below  56d897c3 c0b5af5e: Portal 2 156h apart; Stardew Valley 84h apart
+  0.000 below  56d897c3 7bc2e453: Portal 2 192h apart; Stardew Valley 192h apart
+  0.000 below  56d897c3 7af9d049: Portal 2 192h apart; Stardew Valley 191h apart
+  0.000 below  56d897c3 63a2d609: Portal 2 167h apart; Stardew Valley 167h apart
+  0.000 below  5d7d8f68 c0b5af5e: Portal 2 132h apart; Stardew Valley 59h apart
+  0.000 below  5d7d8f68 7bc2e453: Portal 2 217h apart; Stardew Valley 217h apart
+  0.000 below  5d7d8f68 7af9d049: Portal 2 216h apart; Stardew Valley 216h apart
+  0.000 below  5d7d8f68 63a2d609: Portal 2 192h apart; Stardew Valley 192h apart
+  0.000 below  63a2d609 c0b5af5e: Portal 2 324h apart; Stardew Valley 251h apart
+  0.000 below  6485d4e2 d251fdec: Grand Theft Auto V L 60h apart; Stardew Valley 55h apart
+  0.000 below  6cb573b0 988e0775: Portal 2 146h apart; HELLDIVERS™ 2 159h apart
+  0.000 below  70e42cb1 fbdec1e6: Portal 2 184h apart; No Man's Sky 142h apart
+  0.000 below  70e42cb1 cb30b630: Portal 2 196h apart; No Man's Sky 196h apart
+  0.000 below  70e42cb1 b4f35d51: Portal 2 210h apart; No Man's Sky 210h apart
+  0.000 below  7af9d049 c0b5af5e: Portal 2 348h apart; Stardew Valley 275h apart
+  0.000 below  7bc2e453 c0b5af5e: Portal 2 348h apart; Stardew Valley 276h apart
+  0.000 below  af4ffbcd d666279a: Stardew Valley 85h apart; No Man's Sky 315h apart
+  0.000 below  b4f35d51 b638c3e5: Portal 2 202h apart; No Man's Sky 193h apart
+  0.000 below  b638c3e5 fbdec1e6: Portal 2 176h apart; No Man's Sky 126h apart
+  0.000 below  b638c3e5 cb30b630: Portal 2 189h apart; No Man's Sky 180h apart
+  0.000 below  d666279a e82d243c: Stardew Valley 67h apart; No Man's Sky 298h apart
+Groups found: 0

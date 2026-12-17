@@ -1,0 +1,24 @@
+Reworded check: SIMILAR = 0.92, 15+ words.
+
+campaign           accounts  long grouped with real        some+      strong harmed
+hd2-patch          throwaway    7       0         0     0 >    0    0 >    0      0
+hd2-patch          aged         7       0         0     0 >    0    0 >    0      0
+portal2-overrated  throwaway    7       0         0     0 >    0    0 >    0      0
+portal2-overrated  aged         7       0         0     0 >    0    0 >    0      0
+hd2-praise         throwaway    7       0         0     8 >    8    0 >    0      0
+hd2-praise         aged         7       0         0     0 >    0    0 >    0      0
+portal2-deck       throwaway    8       0         0     8 >    8    0 >    0      0
+portal2-deck       aged         8       0         0     0 >    0    0 >    0      0
+hd2-anticheat      throwaway    8       0         0     0 >    0    0 >    0      0
+hd2-anticheat      aged         8       0         0     0 >    0    0 >    0      0
+
+throwaway: 0 of 40 planted reviews grouped with another planted one (0 of 37 long enough to compare); some+ 16 > 16, strong 0 > 0; real reviews pulled in 0, harmed 0
+
+aged: 0 of 40 planted reviews grouped with another planted one (0 of 37 long enough to compare); some+ 0 > 0, strong 0 > 0; real reviews pulled in 0, harmed 0
+
+Similarity within each campaign (long reviews only), after the run:
+  hd2-patch          7 long: min 0.449  median 0.658  max 0.734  pairs at or above 0.92: 0%
+  portal2-overrated  7 long: min 0.382  median 0.616  max 0.757  pairs at or above 0.92: 0%
+  hd2-praise         7 long: min 0.443  median 0.634  max 0.806  pairs at or above 0.92: 0%
+  portal2-deck       8 long: min 0.417  median 0.691  max 0.825  pairs at or above 0.92: 0%
+  hd2-anticheat      8 long: min 0.633  median 0.776  max 0.883  pairs at or above 0.92: 0%

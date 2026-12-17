@@ -82,7 +82,8 @@ def synthetic() -> None:
                 extra += members[0].accounts - size
             false_groups += len(result) - len(members)
         print(
-            f"{name}: ring found whole in {found} of 100; outsiders pulled in {extra}; other groups {false_groups}"
+            f"{name}: ring found whole in {found} of 100; outsiders pulled in {extra}; "
+            f"other groups {false_groups}"
         )
 
 

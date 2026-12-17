@@ -47,7 +47,7 @@ export function Themes({ id, noun, onPick }: { id: string; noun: string; onPick:
                     <span
                       className="flex h-1.5 gap-0.5 overflow-hidden rounded-full"
                       style={{ width: `${Math.max(8, (theme.accounts / widest) * 100)}%` }}
-                      title={`${count(positive)} positive, ${count(total - positive - negative)} mixed, ${count(negative)} negative sentences`}
+                      aria-hidden
                     >
                       {[
                         [positive, moodColor.positive],
@@ -58,6 +58,10 @@ export function Themes({ id, noun, onPick }: { id: string; noun: string; onPick:
                           <span key={i} style={{ flexGrow: Number(value), background: String(color) }} />
                         ) : null,
                       )}
+                    </span>
+                    <span className="sr-only">
+                      {count(positive)} positive, {count(total - positive - negative)} mixed and {count(negative)}{" "}
+                      negative sentences.
                     </span>
                     {theme.examples[0] && (
                       <span className="line-clamp-2 text-sm text-muted wrap-anywhere">“{theme.examples[0].text}”</span>
@@ -176,13 +180,13 @@ export function Ask({ id, noun }: { id: string; noun: string }) {
         <label className="sr-only" htmlFor="question">Your question</label>
         <input
           id="question" name="question" className="field min-w-0 flex-1 text-base" minLength={3} maxLength={300}
-          placeholder="Does the battery last a day?" required
+          placeholder="Does the battery last a day…" autoComplete="off" required
         />
         <button className="button" disabled={waiting}>{waiting ? "Reading…" : "Ask"}</button>
       </form>
       {ask.error && <p role="alert" className="mt-3">{ask.error.message}</p>}
       {question.data?.error && <p role="alert" className="mt-3">{question.data.error}</p>}
-      {result && <AnswerView result={result} noun={noun} />}
+      <div aria-live="polite">{result && <AnswerView result={result} noun={noun} />}</div>
     </div>
   );
 }
@@ -191,7 +195,7 @@ function AnswerView({ result, noun }: { result: Answer; noun: string }) {
   if (!result.covered) return <p className="mt-4 text-muted">{result.message ?? `No ${noun} talks about that.`}</p>;
   const { positive, mixed, negative } = result.sentiment;
   return (
-    <div className="mt-5" aria-live="polite">
+    <div className="mt-5">
       <p>
         {plural(result.accounts, "writer")} wrote something close to this: {count(positive)} positive,{" "}
         {count(mixed)} mixed, {count(negative)} negative.

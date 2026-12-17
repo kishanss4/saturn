@@ -58,3 +58,10 @@ Updated 2026-12-12. Read this first when picking the work up again.
   needed" sections when they report.
 - Next: hostile-text lab re-run on trust-4, docs/TRUST.md and the HLD build table, case files and
   watches (LLD 6).
+- Campaigns agent finished (docs/agents/06-campaigns.md). Decision: `trust/reworded.py` and
+  `trust/campaigns.py` stay as tested modules, not wired into scoring. Reworded check caught 0 of 40
+  hand-written reworded reviews; campaigns found 0 groups because only 34 accounts reviewed 2+ products.
+  Revisit campaigns once more products are collected; for rewording, try claim-by-claim sentence matching.
+- Vercel agent skills installed in `.claude/skills/` (react best practices, composition patterns,
+  web design guidelines, writing guidelines). The web design review led to accessibility fixes in
+  `frontend/src/Understanding.tsx`.

@@ -11,9 +11,7 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "subjects", sa.Column("changes", postgresql.JSONB(), nullable=False, server_default="[]")
-    )
+    op.add_column("subjects", sa.Column("changes", postgresql.JSONB(), nullable=False, server_default="[]"))
     op.add_column("subjects", sa.Column("understood_at", sa.DateTime(timezone=True)))
     op.add_column("reviews", sa.Column("split_version", sa.String(64)))
     op.add_column("trust", sa.Column("ai_model", sa.String(160)))
