@@ -75,3 +75,16 @@ Updated 2026-12-12. Read this first when picking the work up again.
   ~/.ssh/saturn_oracle.pub); the work goes on branch feature/oracle.
 - Portfolio fixes wait on branch fix/canonical-domain in kishan-portfolio (www links, old résumé removed).
 - Models agent was asked to save and stop; its notes are in docs/agents/07-models.md.
+
+## 2026-12-18: where this session stopped
+
+- Live site unchanged (Vercel and Neon). `development` and `main` are at `ef219ee`.
+- **Oracle server**, branch `feature/oracle` (pushed, not merged): setup scripts in `deploy/oracle/`, runbook in
+  its `docs/DEPLOY.md`. GitHub runs the whole setup on a fresh ARM Ubuntu 24.04 machine, and it passes.
+- The Oracle network `saturn` exists in Hyderabad with ports 22, 80 and 443 open. There is no server: every
+  attempt until 21:53 was refused with "Out of host capacity". To resume, run `~/.saturn-oci/wait-for-server.sh`;
+  after a day, or if the session has expired, sign in again first (`oci session authenticate`, profile `SATURN`).
+- When the server exists: follow the runbook, run one real analysis and time it, then add the `vercel.json`
+  rewrite and release.
+- **Model benchmark**, branch `feature/model-benchmark`: stopped part-way. `docs/agents/07-models.md` has the rules
+  and the results so far; check the files in `var/research` before running anything again. Not reviewed yet.
