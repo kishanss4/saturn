@@ -1,0 +1,19 @@
+[Unit]
+Description=SATURN web API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=saturn
+EnvironmentFile=/etc/saturn/saturn.env
+WorkingDirectory=/opt/saturn/backend
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ProtectHome=yes
+ExecStart=/opt/saturn/.venv/bin/python -m uvicorn saturn.api.main:api --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 5
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

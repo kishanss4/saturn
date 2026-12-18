@@ -1,0 +1,24 @@
+[Unit]
+Description=SATURN analysis worker
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=saturn
+EnvironmentFile=/etc/saturn/saturn.env
+WorkingDirectory=/opt/saturn/backend
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
+ProtectHome=yes
+ReadWritePaths=/var/lib/saturn
+ExecStart=/opt/saturn/.venv/bin/python -m saturn.cli worker
+KillSignal=SIGINT
+Restart=always
+RestartSec=5
+# The API and the database must stay quick while an analysis runs.
+Nice=10
+MemoryMax=8G
+
+[Install]
+WantedBy=multi-user.target

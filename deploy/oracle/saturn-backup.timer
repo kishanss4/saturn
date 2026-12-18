@@ -1,0 +1,9 @@
+[Unit]
+Description=Nightly SATURN backup
+
+[Timer]
+OnCalendar=*-*-* 21:30:00 UTC
+Persistent=yes
+
+[Install]
+WantedBy=timers.target

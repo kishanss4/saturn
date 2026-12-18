@@ -1,0 +1,7 @@
+[Unit]
+Description=Deploy SATURN when main has moved
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/saturn-update

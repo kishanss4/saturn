@@ -1,0 +1,83 @@
+name: Server setup
+# Runs deploy/oracle/setup.sh on a fresh machine of the kind Oracle gives: ARM, Ubuntu 24.04.
+on:
+  push:
+    paths: ["deploy/oracle/**", ".github/workflows/server.yml"]
+permissions:
+  contents: read
+jobs:
+  setup:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    services:
+      neon: # stands in for Neon
+        image: postgres:18
+        env:
+          POSTGRES_USER: neon
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: neon
+        ports: ["5499:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NEON: postgresql://neon:ci-only@127.0.0.1:5499/neon
+    steps:
+      - uses: actions/checkout@v4
+      - name: Remove the runner's own PostgreSQL
+        run: sudo apt-get purge -yq 'postgresql*'
+      - name: Put one product and one review online
+        run: |
+          python3 -m venv /tmp/seed && /tmp/seed/bin/pip install -q -e backend
+          cd backend
+          export DATABASE_URL="postgresql+psycopg://${NEON#postgresql://}" AUTHOR_HASH_KEY=ci-only
+          /tmp/seed/bin/python -m saturn.cli migrate
+          /tmp/seed/bin/python - <<'PY'
+          from saturn.db.models import Review, Subject
+          from saturn.db.session import open_session
+          with open_session() as session:
+              subject = Subject(source="file", external_id="ci", name="CI product")
+              session.add(subject)
+              session.flush()
+              session.add(Review(subject_id=subject.id, external_id="1", body="Works well."))
+              session.commit()
+          PY
+      - name: Set up the server
+        run: |
+          echo insecure | sudo tee /root/.curlrc > /dev/null  # localhost has no public certificate
+          printf '%s\n' AUTHOR_HASH_KEY=ci-only OWNER_KEY=ci-owner "NEON_URL=$NEON" SITE_HOST=localhost > /tmp/saturn.env
+          sudo ./deploy/oracle/setup.sh /tmp/saturn.env
+      - name: The site answers with the copied data, and strangers cannot start work
+        run: |
+          curl -fsSk https://localhost/api/subjects | tee /dev/stderr | grep -q "CI product"
+          test "$(curl -sk -o /dev/null -w '%{http_code}' -X POST https://localhost/api/analyses -H 'content-type: application/json' -d '{}')" = 403
+      - name: The worker is alive
+        run: |
+          for _ in {1..20}; do
+            curl -fsSk https://localhost/api/health | tee /dev/stderr | grep -q '"worker_online":true' && exit 0
+            sleep 3
+          done
+          exit 1
+      - name: Setup can run again without losing data
+        run: |
+          sudo -u saturn psql -d saturn -c "update subjects set name = 'Changed here'"
+          sudo ./deploy/oracle/setup.sh /tmp/saturn.env
+          curl -fsSk https://localhost/api/subjects | grep -q "Changed here"
+      - name: The backup reaches the stand-in for Neon
+        run: |
+          sudo systemctl start saturn-backup
+          sudo ls -l /var/lib/saturn/backups
+          psql "$NEON" -tAc "select name from subjects" | grep -qx "Changed here"
+      - name: A new release is deployed
+        run: |
+          sudo systemctl stop saturn-update.timer
+          latest=$(sudo -u saturn git -C /opt/saturn rev-parse HEAD)
+          sudo -u saturn git -C /opt/saturn reset -q --hard HEAD~1
+          sudo systemctl start saturn-update
+          test "$(sudo -u saturn git -C /opt/saturn rev-parse HEAD)" = "$latest"
+          curl -fsSk https://localhost/api/health
+      - name: Logs
+        if: failure()
+        run: |
+          logs=$(sudo journalctl -u 'saturn-*' -u caddy -n 60 --no-pager -o cat)
+          echo "$logs"
+          echo "::error::$(echo "$logs" | tail -25 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')"
