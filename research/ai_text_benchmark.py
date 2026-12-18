@@ -3,14 +3,15 @@
 Human reviews: English Steam reviews written, and last edited, before ChatGPT was released (30 Nov 2022).
 They matter most: they are the kind of text we score in production, and flagging one is a false accusation.
 They come from 16 games in two halves, so a threshold is chosen on the calibration games and checked once
-on the others. Each game gives up to 500 reviews from each of four periods between 2018 and 2022.
+on the others. Each game gives up to 1,200 reviews from each of four periods between 2018 and 2022.
 Generated reviews: two public sets (CC-BY-4.0) whose machine half was written by DeepSeek-v4-pro and GLM-5.2,
 each grounded on a real Amazon review from their human half (Salminen et al.); and a small set of Steam-style
 reviews written for this test by Claude (research/data/ai_steam_reviews.jsonl).
 
     python research/ai_text_benchmark.py fetch        download the human Steam reviews (cached)
     python research/ai_text_benchmark.py score KEY    score every set with one detector (cached, one per process)
-    python research/ai_text_benchmark.py report       false alarms and catches of every scored detector
+    python research/ai_text_benchmark.py choose       calibration games and half of the generated texts only
+    python research/ai_text_benchmark.py check        the held-out games and the other half: read once, after choosing
 
 Texts are scored as production does (`trust/ai_text.py` through the `Classifier` windowing: half precision,
 256-token windows averaged by length), and production's rules decide which texts would be scored at all:
@@ -40,11 +41,11 @@ CALIBRATE = [620, 440, 105600, 413150, 292030, 271590, 252490, 381210]
 CHECK = [570, 730, 1091500, 1174180, 367520, 1145360, 227300, 322330]
 CHATGPT = 1669766400  # 2022-11-30 00:00 UTC
 PERIODS = [(1514764800, 1546300800), (1577836800, 1609459200), (1622505600, 1640995200), (1651363200, 1667260800)]
-PAGES = 5
-BUCKETS = [(20, 50), (50, 100), (100, 200), (200, 400), (400, 10**9)]
+PAGES = 12
+BUCKETS = [(50, 100), (100, 200), (200, 400), (400, 10**9)]
 MIN_WORDS = 50
 PRODUCTION_THRESHOLD = 0.99
-TARGETS = [0.01, 0.005]  # false-alarm rates on the calibration games
+TARGET = 0.005  # false alarms allowed on the calibration games
 
 # key: (hub id, pinned revision, licence on the card, head)
 DETECTORS = {
@@ -72,7 +73,7 @@ def steam_before_chatgpt(apps: list[int]) -> list[dict]:
     rows = []
     with Fetcher(min_interval=1.2) as fetcher:
         for app in apps:
-            path = HERE / "steam" / f"{app}.json"
+            path = HERE / f"steam-{PAGES}p" / f"{app}.json"
             if not path.exists():
                 found = {}
                 for start, end in PERIODS:
@@ -119,15 +120,11 @@ def mine() -> list[dict]:
 
 
 def all_sets() -> dict[str, list[dict]]:
-    """Human Steam reviews with at least 20 words (production never scores fewer than 50), and the generated sets."""
-    sets = {
-        "calibrate": [r for r in steam_before_chatgpt(CALIBRATE) if len(r["text"].split()) >= 20],
-        "check": [r for r in steam_before_chatgpt(CHECK) if len(r["text"].split()) >= 20],
-    }
+    """Every set, cut to the texts production would score."""
+    sets = {"calibrate": steam_before_chatgpt(CALIBRATE), "check": steam_before_chatgpt(CHECK)}
     sets |= {name: public_set(name) for name in SETS}
-    if MINE.exists():
-        sets["claude"] = mine()
-    return sets
+    sets["claude"] = mine()
+    return {name: [r for r in rows if scored_in_production(r["text"])] for name, rows in sets.items()}
 
 
 def scored_in_production(text: str) -> bool:
@@ -318,80 +315,71 @@ def upper95(k: int, n: int) -> float:
     return 1.0 if k >= n else float(beta.ppf(0.95, k + 1, n - k))
 
 
-def threshold_for(scores: np.ndarray, target: float) -> float:
-    """The lowest threshold whose false-alarm rate on these human texts is at most `target`."""
+def threshold_for(scores: np.ndarray, target: float) -> float | None:
+    """The lowest threshold, to 6 decimals, that flags (score >= threshold) at most `target` of these texts.
+
+    None when even a threshold of 1 flags more.
+    """
     ordered = np.sort(scores)[::-1]
-    allowed = int(np.floor(target * len(ordered)))
-    return float(ordered[allowed]) if allowed < len(ordered) else 0.0
+    worst_allowed_to_pass = ordered[int(np.floor(target * len(ordered)))]
+    threshold = (np.floor(worst_allowed_to_pass * 1e6) + 1) / 1e6
+    return float(threshold) if threshold <= 1 else None
 
 
-def report() -> None:
+def report(stage: str) -> None:
+    """`choose` shows nothing of the held-out games. Generated sets are halved: even rows choose, odd rows check."""
     sets = all_sets()
-    words = {name: np.array([len(r["text"].split()) for r in rows]) for name, rows in sets.items()}
-    prod = {name: np.array([scored_in_production(r["text"]) for r in sets[name]]) for name in ("calibrate", "check")}
-    for name in ("calibrate", "check"):
-        print(f"Human Steam reviews, {name}: {len(sets[name])} with 20+ words, {prod[name].sum()} that production "
-              f"would score (50+ words, passes the English test)")
+    human = "calibrate" if stage == "choose" else "check"
+    half = 0 if stage == "choose" else 1
     keys = [k for k in DETECTORS if (SCORES / f"{k}.npz").exists()]
     variants = keys + (["fakespot-clean"] if "fakespot" in keys else [])
+    words = {name: np.array([len(r["text"].split()) for r in rows]) for name, rows in sets.items()}
+    used = {name: np.arange(len(rows)) % 2 == half for name, rows in sets.items()}
+    used[human][:] = True
+    used["claude"][:] = True  # too few to halve; never used to choose
+    ai = {name: np.array([r["ai"] for r in sets[name]]) for name in (*SETS, "claude")}
+    columns = [*SETS] + (["claude"] if stage == "check" else [])
+    print(f"{stage}: {len(sets[human])} human Steam reviews that production would score, from 8 games")
     summary = {}
     for key in variants:
-        saved = np.load(SCORES / f"{key.removesuffix('-clean')}.npz")
-        suffix = "-clean" if key.endswith("-clean") else ""
+        base, suffix = key.removesuffix("-clean"), "-clean" if key.endswith("-clean") else ""
+        saved = np.load(SCORES / f"{base}.npz")
+        for name in sets:
+            if list(saved[f"{name}_ids"]) != [r["id"] for r in sets[name]]:
+                sys.exit(f"{key}: {name} changed, score it again.")
         s = {name: saved[f"{name}{suffix}"] for name in sets}
-        for name in sets:
-            assert list(saved[f"{name}_ids"]) == [r["id"] for r in sets[name]], f"{key}: {name} changed, score again"
-        meta = json.loads((SCORES / f"{key.removesuffix('-clean')}.json").read_text("utf8"))
-        cal, chk = s["calibrate"][prod["calibrate"]], s["check"][prod["check"]]
-        chosen = {t: threshold_for(cal, t) for t in TARGETS}
-        print(f"\n=== {key}: {meta['model']} @ {meta['revision'][:8]}, {meta['speed_texts_per_s']} texts/s, "
-              f"peak {meta['peak_allocated_mib']} MiB")
-        print("Thresholds chosen on the calibration games: "
-              + ", ".join(f"{t:.1%} false alarms -> {v:.4f}" for t, v in chosen.items()))
-        print(f"{'':8} {'threshold':>10} | {'Steam human false alarms':^39} | {'caught / false alarms (Amazon human)':^52}")
-        print(f"{'words':8} {'':>10} | {'calibrate':>12} {'check':>12} {'check 95% up':>12} | "
-              + " ".join(f"{name:>16}" for name in sets if name not in ("calibrate", "check")))
-        result = {}
-        for label, threshold in [("0.99 now", PRODUCTION_THRESHOLD)] + [(f"{t:.1%} cal", v) for t, v in chosen.items()]:
-            print(f"-- threshold {label}: {threshold:.4f}")
-            for low, high in BUCKETS + [(MIN_WORDS, 10**9)]:
-                def part(name):
-                    m = (words[name] >= low) & (words[name] < high)
-                    if name in prod and low >= MIN_WORDS:
-                        m &= prod[name]
-                    return m
-                c, k = s["calibrate"][part("calibrate")], s["check"][part("check")]
-                hits = int((k > threshold).sum())
-                tag = f"{low}-{high - 1}" if high < 10**9 else f"{low}+"
-                if (low, high) == (MIN_WORDS, 10**9):
-                    tag = "ALL 50+"
-                line = (f"{tag:8} {threshold:10.4f} | {(c > threshold).mean():7.2%} {len(c):>4} "
-                        f"{hits / max(len(k), 1):7.2%} {len(k):>4} {upper95(hits, len(k)):12.2%} |")
-                for name in sets:
-                    if name in ("calibrate", "check"):
-                        continue
-                    m = part(name)
-                    ai = np.array([r["ai"] for r in sets[name]])
-                    caught = (s[name][m & ai] > threshold).mean() if (m & ai).any() else float("nan")
-                    false = (s[name][m & ~ai] > threshold).mean() if (m & ~ai).any() else float("nan")
-                    line += f" {caught:7.1%}/{false:5.1%} {int((m & ai).sum()):>3}"
-                print(line)
-                result[f"{label}|{tag}"] = {"calibrate": float((c > threshold).mean()) if len(c) else None,
-                                            "check": hits / max(len(k), 1), "check_n": len(k), "check_hits": hits}
-        aucs = {}
-        for name in sets:
-            if name in ("calibrate", "check"):
+        meta = json.loads((SCORES / f"{base}.json").read_text("utf8"))
+        chosen = threshold_for(s["calibrate"], TARGET)
+        print(f"\n=== {key}: {meta['speed_texts_per_s']} texts/s, peak {meta['peak_allocated_mib']} MiB")
+        entry = {"meta": meta, "chosen": chosen, "rates": {}}
+        for label, threshold in (("production 0.99", PRODUCTION_THRESHOLD), (f"{TARGET:.1%} on calibration", chosen)):
+            if threshold is None:
+                print(f"-- {label}: cannot be reached")
                 continue
-            ai = np.array([r["ai"] for r in sets[name]])
-            m = words[name] >= MIN_WORDS
-            if (~ai).any():
-                aucs[f"{name} (own human half)"] = auc_of(ai[m], s[name][m])
-            human = s["check"][prod["check"]]
-            aucs[f"{name} AI vs Steam human"] = auc_of(np.r_[np.zeros(len(human)), np.ones((m & ai).sum())],
-                                                       np.r_[human, s[name][m & ai]])
-        print("AUROC, 50+ words: " + ", ".join(f"{k} {v:.3f}" for k, v in aucs.items()))
-        summary[key] = {"meta": meta, "thresholds": chosen, "rates": result, "auroc": aucs}
-    (HERE / "report.json").write_text(json.dumps(summary, indent=1), encoding="utf8")
+            print(f"-- {label}: threshold {threshold:.6f}")
+            print(f"   {'words':9} {'human Steam flagged':>24} {'95% up to':>9}"
+                  + "".join(f" | {name + ' caught':>15} {'own human':>9}" for name in columns))
+            for low, high in [*BUCKETS, (MIN_WORDS, 10**9)]:
+                inside = {n: used[n] & (words[n] >= low) & (words[n] < high) for n in sets}
+                h = s[human][inside[human]]
+                hits = int((h >= threshold).sum())
+                tag = "all 50+" if (low, high) == (MIN_WORDS, 10**9) else f"{low}-{high - 1}" if high < 10**9 else f"{low}+"
+                row = {"n": len(h), "hits": hits, "upper95": upper95(hits, len(h))}
+                line = f"   {tag:9} {hits:6} of {len(h):5} ({hits / max(len(h), 1):6.2%}) {row['upper95']:9.2%}"
+                for name in columns:
+                    caught, own = (s[name][inside[name] & kind] >= threshold for kind in (ai[name], ~ai[name]))
+                    row[name] = [int(caught.sum()), len(caught), int(own.sum()), len(own)]
+                    line += (f" | {caught.mean() if len(caught) else np.nan:8.1%} /{len(caught):4}  "
+                             f"{own.mean() if len(own) else np.nan:9.1%}")
+                print(line)
+                entry["rates"][f"{label}|{tag}"] = row
+        entry["auroc"] = {
+            name: auc_of(np.r_[np.zeros(len(s[human])), np.ones(int((used[name] & ai[name]).sum()))],
+                         np.r_[s[human], s[name][used[name] & ai[name]]]) for name in columns}
+        print("   AUROC, generated against human Steam: "
+              + ", ".join(f"{k} {v:.3f}" for k, v in entry["auroc"].items()))
+        summary[key] = entry
+    (HERE / f"report-{stage}.json").write_text(json.dumps(summary, indent=1), encoding="utf8")
 
 
 if __name__ == "__main__":
@@ -402,7 +390,7 @@ if __name__ == "__main__":
             print(name, len(rows))
     elif len(args) == 2 and args[0] == "score" and args[1] in DETECTORS:
         score(args[1])
-    elif args == ["report"]:
-        report()
+    elif args in (["choose"], ["check"]):
+        report(args[0])
     else:
         sys.exit(__doc__)

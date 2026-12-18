@@ -45,6 +45,10 @@ My metric code reproduces the earlier figures from the scores stored in the data
 
 Two problems made me extend it rather than trust it: it takes only the newest reviews before 30 Nov 2022, which fall in the autumn sale and are mostly short (476 of 6,958 have 50+ words, so the buckets production actually scores hold 111 to 157 texts), and it never measures production's own threshold (0.99) and rules (50+ words, English test). The rewritten script keeps the same game split and data sources but samples four periods from 2018 to 2022, applies production's skip rules, and reports false alarms at 0.99.
 
+### Part 2, rule written before any detector was scored on the larger sets
+
+Only texts production would score are used (50+ words, passes its English test). For each detector the threshold is the lowest one that flags at most **0.5%** of the human reviews of the 8 calibration games. Among permissive detectors under 2 GB of GPU memory, the choice is the one that catches most generated reviews at that threshold, measured on the even rows of the two public sets. The 8 held-out games and the odd rows are then read once. If nothing catches a useful share at that rate, the recommendation is to switch the signal off, not to loosen it.
+
 ## Known gaps
 
 - Steam's review API host (`api.steampowered.com`) has a robots.txt that disallows everything. The production Steam source uses this API as Valve's official keyless API, and so does this research, at one request per 1.2 s. The robots-allowed store page (`store.steampowered.com/appreviews/`) redirects our honest user agent to the home page, so it cannot be used without disguise. `Fetcher` paces requests but does not read robots.txt. Decide whether that is acceptable.
