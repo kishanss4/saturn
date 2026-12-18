@@ -2,7 +2,7 @@
 
 Started 2026-12-17. Scope: pick the sentiment model ("How the text reads", the rating/text mismatch signal, per-theme sentiment) and verify the AI-text detector in `trust/ai_text.py`, with honest measurements. Research only: nothing in `backend/` or the database was changed.
 
-**Status: in progress.** Part 1: sets built, models being scored. Part 2: the original script ran; the extended version is not yet run.
+**Status: in progress.** Part 1: sets built, models being scored. Part 2: the original script ran; the larger sets are fetched and the detectors are being scored.
 
 ## Picking up from here
 
@@ -10,7 +10,8 @@ Run from the project root with `.venv/Scripts/python`, `PYTHONIOENCODING=utf-8`.
 
 1. Sets: `research/sentiment_data.py fetch` then `build` (done: 880 API requests, 0 failed).
 2. Scores: `research/sentiment_benchmark.py score KEY` for each key in `MODELS`, and `embed-lr`. Then `report dev`, choose by the rule below, then `report test` once.
-3. Part 2: `research/ai_text_benchmark.py fetch`, `score KEY` for each detector, `report`.
+3. Speed: `research/sentiment_benchmark.py speed`, with nothing else on the GPU.
+4. Part 2: `research/ai_text_benchmark.py fetch`, `score KEY` for each detector, `choose`, write the choice down, then `check` once.
 
 ## Done
 
@@ -51,7 +52,7 @@ Only texts production would score are used (50+ words, passes its English test).
 
 ## Known gaps
 
-- Steam's review API host (`api.steampowered.com`) has a robots.txt that disallows everything. The production Steam source uses this API as Valve's official keyless API, and so does this research, at one request per 1.2 s. The robots-allowed store page (`store.steampowered.com/appreviews/`) redirects our honest user agent to the home page, so it cannot be used without disguise. `Fetcher` paces requests but does not read robots.txt. Decide whether that is acceptable.
+- The Steam reviews come from Valve's official keyless API (`api.steampowered.com`), the one the production Steam source uses, at one request per 1.2 s. Its host's robots.txt disallows everything; the project rules allow an official API where pages are blocked.
 
 ## Integration needed
 
