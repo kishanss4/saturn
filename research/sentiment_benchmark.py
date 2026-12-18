@@ -2,6 +2,7 @@
 
     python research/sentiment_benchmark.py score KEY      score dev and test with one model (cached)
     python research/sentiment_benchmark.py embed-lr       the trained option: logistic regression on MiniLM vectors
+    python research/sentiment_benchmark.py speed          all scored models back to back on the same reviews
     python research/sentiment_benchmark.py report dev     per-language numbers on the development set
     python research/sentiment_benchmark.py report test    the fixed test set: read once, after choosing on dev
     python research/sentiment_benchmark.py examples       thumbs-up reviews the current model reads as strongly negative
@@ -21,9 +22,8 @@ import time
 from collections import defaultdict
 
 import numpy as np
-from scipy.stats import rankdata
-
 from saturn.config import ROOT
+from scipy.stats import rankdata
 
 HERE = ROOT / "var" / "research" / "sentiment"
 SCORES = HERE / "scores"
@@ -31,34 +31,92 @@ RESEARCH_MODELS = ROOT / "var" / "research" / "models"
 
 # key: (hub id, pinned revision, licence on the card, where the weights are cached)
 MODELS = {
-    "lxyuan": ("lxyuan/distilbert-base-multilingual-cased-sentiments-student",
-               "cf991100d706c13c0a080c097134c05b7f436c45", "Apache-2.0", "production"),
-    "horizon-base": ("Horizon-Labs/multilingual-sentiment-base",
-                     "e3207e87769ce95bf91083dd1005bf41b34589b8", "Apache-2.0", "research"),
-    "horizon-small": ("Horizon-Labs/multilingual-sentiment-small",
-                      "3144be6097c0028641c7a270dd3963fd0fd92794", "Apache-2.0", "research"),
-    "clap-xlmr": ("clapAI/roberta-base-multilingual-sentiment",
-                  "5986405bd6f2fbaf98b2a5568fdbc02d74546694", "Apache-2.0", "research"),
-    "clap-xlmr-large": ("clapAI/roberta-large-multilingual-sentiment",
-                        "ef7c7b629c20562875a3bfe807880b41ba94602c", "Apache-2.0", "research"),
-    "clap-modernbert": ("clapAI/modernBERT-base-multilingual-sentiment",
-                        "baa7f26fee4eca5aec35538caa5fdda7b86d83c6", "Apache-2.0", "research"),
-    "clap-mmbert": ("clapAI/mmBERT-small-multilingual-sentiment",
-                    "8a91a1c31d8e2756cb8f6f8bb7ef6ff4386c42ed", "MIT", "research"),
-    "nlptown": ("nlptown/bert-base-multilingual-uncased-sentiment",
-                "8f6f4e3a8f70be4b65d3a4a8762b6d781cda240d", "MIT", "research"),
-    "tabularis": ("tabularisai/multilingual-sentiment-analysis",
-                  "eea032081f8d247b4303ef3565e7cec1b6f201c9", "CC-BY-NC-4.0 (not usable)", "research"),
-    "cardiff": ("cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual",
-                "82107f4ccba672c9ab1eee538e727e462cad21de", "none given (not usable)", "research"),
-    "embed-lr": ("logistic regression on paraphrase-multilingual-MiniLM-L12-v2 vectors, fitted on dev",
-                 "e8f8c211226b894fcb81acc59f3b34ba3efd5f42", "Apache-2.0", "production"),
+    "lxyuan": (
+        "lxyuan/distilbert-base-multilingual-cased-sentiments-student",
+        "cf991100d706c13c0a080c097134c05b7f436c45",
+        "Apache-2.0",
+        "production",
+    ),
+    "horizon-base": (
+        "Horizon-Labs/multilingual-sentiment-base",
+        "e3207e87769ce95bf91083dd1005bf41b34589b8",
+        "Apache-2.0",
+        "research",
+    ),
+    "horizon-small": (
+        "Horizon-Labs/multilingual-sentiment-small",
+        "3144be6097c0028641c7a270dd3963fd0fd92794",
+        "Apache-2.0",
+        "research",
+    ),
+    "clap-xlmr": (
+        "clapAI/roberta-base-multilingual-sentiment",
+        "5986405bd6f2fbaf98b2a5568fdbc02d74546694",
+        "Apache-2.0",
+        "research",
+    ),
+    "clap-xlmr-large": (
+        "clapAI/roberta-large-multilingual-sentiment",
+        "ef7c7b629c20562875a3bfe807880b41ba94602c",
+        "Apache-2.0",
+        "research",
+    ),
+    "clap-modernbert": (
+        "clapAI/modernBERT-base-multilingual-sentiment",
+        "baa7f26fee4eca5aec35538caa5fdda7b86d83c6",
+        "Apache-2.0",
+        "research",
+    ),
+    "clap-mmbert": (
+        "clapAI/mmBERT-small-multilingual-sentiment",
+        "8a91a1c31d8e2756cb8f6f8bb7ef6ff4386c42ed",
+        "MIT",
+        "research",
+    ),
+    "nlptown": (
+        "nlptown/bert-base-multilingual-uncased-sentiment",
+        "8f6f4e3a8f70be4b65d3a4a8762b6d781cda240d",
+        "MIT",
+        "research",
+    ),
+    "tabularis": (
+        "tabularisai/multilingual-sentiment-analysis",
+        "eea032081f8d247b4303ef3565e7cec1b6f201c9",
+        "CC-BY-NC-4.0 (not usable)",
+        "research",
+    ),
+    "cardiff": (
+        "cardiffnlp/twitter-xlm-roberta-base-sentiment-multilingual",
+        "82107f4ccba672c9ab1eee538e727e462cad21de",
+        "none given (not usable)",
+        "research",
+    ),
+    "embed-lr": (
+        "logistic regression on paraphrase-multilingual-MiniLM-L12-v2 vectors, fitted on dev",
+        "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+        "Apache-2.0",
+        "production",
+    ),
 }
 CURRENT = "lxyuan"
 SPEED_SAMPLE = 2000
 DEV_PER_GROUP = 800
-GROUP_ORDER = ["English", "Russian", "Chinese", "Chinese (Trad.)", "Spanish", "Portuguese", "German", "French",
-               "Korean", "Turkish", "Polish", "Japanese", "Ukrainian", "Italian"]
+GROUP_ORDER = [
+    "English",
+    "Russian",
+    "Chinese",
+    "Chinese (Trad.)",
+    "Spanish",
+    "Portuguese",
+    "German",
+    "French",
+    "Korean",
+    "Turkish",
+    "Polish",
+    "Japanese",
+    "Ukrainian",
+    "Italian",
+]
 NEGATIVE = {"negative", "very negative", "1 star", "2 stars"}
 NEUTRAL = {"neutral", "3 stars"}
 POSITIVE = {"positive", "very positive", "4 stars", "5 stars"}
@@ -120,7 +178,10 @@ def score(key: str) -> None:
     model = Classifier(hub_id, revision=revision)
     loaded = time.perf_counter() - started
     weights = torch.cuda.memory_allocated() / 2**20
-    print(f"{hub_id} from {settings().model_dir}: labels {model.labels}, {weights:.0f} MiB of weights", flush=True)
+    print(
+        f"{hub_id} from {settings().model_dir}: labels {model.labels}, {weights:.0f} MiB of weights",
+        flush=True,
+    )
 
     rng = np.random.default_rng(0)
     sample = [dev[i]["text"] for i in rng.permutation(len(dev))[:SPEED_SAMPLE]]
@@ -133,8 +194,10 @@ def score(key: str) -> None:
     seconds = time.perf_counter() - started
     peak = torch.cuda.max_memory_allocated() / 2**20
     reserved = torch.cuda.max_memory_reserved() / 2**20
-    print(f"speed {len(sample) / seconds:.1f} reviews/s, peak {peak:.0f} MiB allocated, {reserved:.0f} reserved",
-          flush=True)
+    print(
+        f"speed {len(sample) / seconds:.1f} reviews/s, peak {peak:.0f} MiB allocated, {reserved:.0f} reserved",
+        flush=True,
+    )
 
     result = {}
     for split, rows in (("dev", dev), ("test", test), ("other", load("other"))):
@@ -146,23 +209,70 @@ def score(key: str) -> None:
     SCORES.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(SCORES / f"{key}.npz", **result)
     meta = {
-        "model": hub_id, "revision": revision, "labels": model.labels, "load_seconds": round(loaded, 1),
-        "weights_mib": round(weights), "speed_reviews_per_s": round(len(sample) / seconds, 1),
-        "peak_allocated_mib": round(peak), "peak_reserved_mib": round(reserved),
-        "gpu": torch.cuda.get_device_name(), "dtype": str(next(model.model.parameters()).dtype),
-        "gpu_before_load": before, "measured": time.strftime("%Y-%m-%d %H:%M"),
+        "model": hub_id,
+        "revision": revision,
+        "labels": model.labels,
+        "load_seconds": round(loaded, 1),
+        "weights_mib": round(weights),
+        "speed_reviews_per_s": round(len(sample) / seconds, 1),
+        "peak_allocated_mib": round(peak),
+        "peak_reserved_mib": round(reserved),
+        "gpu": torch.cuda.get_device_name(),
+        "dtype": str(next(model.model.parameters()).dtype),
+        "gpu_before_load": before,
+        "measured": time.strftime("%Y-%m-%d %H:%M"),
     }
     (SCORES / f"{key}.json").write_text(json.dumps(meta, indent=1), encoding="utf8")
     print(json.dumps(meta))
 
 
+def speed() -> None:
+    """Every scored model on the same 1,000 dev reviews, back to back, three times: the middle run counts.
+
+    The figures saved while scoring were taken on different days, some with other work on the GPU.
+    """
+    import torch
+    from saturn.analysis.classifier import Classifier
+    from saturn.config import settings
+
+    dev = load("dev")
+    sample = [dev[i]["text"] for i in np.random.default_rng(0).permutation(len(dev))[:1000]]
+    result = {"gpu_before": gpu_load(), "measured": time.strftime("%Y-%m-%d %H:%M"), "models": {}}
+    for key in available():
+        hub_id, revision, _, cache = MODELS[key]
+        if key == "embed-lr":
+            from saturn.understand.embed import embed as run
+        else:
+            os.environ["MODEL_DIR"] = str(RESEARCH_MODELS if cache == "research" else ROOT / "var" / "models")
+            settings.cache_clear()
+            model = Classifier(hub_id, revision=revision)
+            run = model.predict
+        run(sample[:64])
+        torch.cuda.reset_peak_memory_stats()
+        times = []
+        for _ in range(3):
+            started = time.perf_counter()
+            run(sample)
+            times.append(time.perf_counter() - started)
+        result["models"][key] = {
+            "per_s": round(len(sample) / sorted(times)[1], 1),
+            "runs_s": [round(t, 1) for t in times],
+            "peak_mib": round(torch.cuda.max_memory_allocated() / 2**20),
+            "reserved_mib": round(torch.cuda.max_memory_reserved() / 2**20),
+        }
+        print(key, result["models"][key], flush=True)
+        run = model = None
+        torch.cuda.empty_cache()
+    result["gpu_after"] = gpu_load()
+    (HERE / "speed.json").write_text(json.dumps(result, indent=1), encoding="utf8")
+
+
 def embed_lr() -> None:
     """Logistic regression on the sentence vectors the site already computes, fitted on dev thumbs only."""
     import torch
+    from saturn.understand.embed import embed
     from sklearn.linear_model import LogisticRegression
     from sklearn.model_selection import GroupKFold
-
-    from saturn.understand.embed import embed
 
     dev, test, other = load("dev-full"), load("test"), load("other")
     vectors_path = SCORES / "minilm-vectors.npz"
@@ -185,7 +295,8 @@ def embed_lr() -> None:
         SCORES.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(vectors_path, dev=x_dev, test=x_test, other=x_other)
         (SCORES / "minilm-vectors.json").write_text(
-            json.dumps({"speed_reviews_per_s": round(speed, 1), "peak_allocated_mib": round(peak)}), "utf8")
+            json.dumps({"speed_reviews_per_s": round(speed, 1), "peak_allocated_mib": round(peak)}), "utf8"
+        )
     y = np.array([r["label"] for r in dev])
     games = np.array([r["app"] for r in dev])
 
@@ -205,13 +316,23 @@ def embed_lr() -> None:
     fitted = LogisticRegression(C=c, max_iter=5000).fit(x_dev, y)
     p_test = fitted.predict_proba(x_test)[:, 1]
     as3 = lambda p: np.stack([1 - p, np.zeros_like(p), p], axis=1)  # noqa: E731
-    np.savez_compressed(SCORES / "embed-lr.npz", dev=as3(oof), test=as3(p_test),
-                        other=as3(fitted.predict_proba(x_other)[:, 1]),
-                        dev_ids=np.array([r["id"] for r in dev]), test_ids=np.array([r["id"] for r in test]),
-                        other_ids=np.array([r["id"] for r in other]))
+    np.savez_compressed(
+        SCORES / "embed-lr.npz",
+        dev=as3(oof),
+        test=as3(p_test),
+        other=as3(fitted.predict_proba(x_other)[:, 1]),
+        dev_ids=np.array([r["id"] for r in dev]),
+        test_ids=np.array([r["id"] for r in test]),
+        other_ids=np.array([r["id"] for r in other]),
+    )
     vectors = json.loads((SCORES / "minilm-vectors.json").read_text("utf8"))
-    meta = {"model": MODELS["embed-lr"][0], "C": c, "dev_predictions": "out-of-fold, 5 folds grouped by game",
-            "speed_reviews_per_s": vectors["speed_reviews_per_s"], "peak_allocated_mib": vectors["peak_allocated_mib"]}
+    meta = {
+        "model": MODELS["embed-lr"][0],
+        "C": c,
+        "dev_predictions": "out-of-fold, 5 folds grouped by game",
+        "speed_reviews_per_s": vectors["speed_reviews_per_s"],
+        "peak_allocated_mib": vectors["peak_allocated_mib"],
+    }
     (SCORES / "embed-lr.json").write_text(json.dumps(meta, indent=1), encoding="utf8")
     print(json.dumps(meta))
 
@@ -322,8 +443,10 @@ def report(split: str) -> None:
 
     print(f"{split}: {len(rows)} reviews, {len({r['app'] for r in rows})} games, thumbs up {y.mean():.1%}")
     print("Fitted on dev: the threshold for 'F1 tuned' and the map for 'ECE mapped'.\n")
-    header = (f"{'model':16} {'AUC':>6} {'95% CI':>13} {'vs now':>15} {'F1@0':>6} {'F1 tuned':>8} "
-              f"{'ECE':>6} {'ECE mapped':>10} {'Brier':>6} {'mean p':>6} {'flags':>6} {'speed/s':>7} {'peak MiB':>8}")
+    header = (
+        f"{'model':16} {'AUC':>6} {'95% CI':>13} {'vs now':>15} {'F1@0':>6} {'F1 tuned':>8} "
+        f"{'ECE':>6} {'ECE mapped':>10} {'Brier':>6} {'mean p':>6} {'flags':>6} {'speed/s':>7} {'peak MiB':>8}"
+    )
     summary = defaultdict(dict)
     for group in ["All"] + [g for g in GROUP_ORDER if g in set(groups)] + ["Other"]:
         mask = np.ones(len(y), bool) if group == "All" else groups == group
@@ -342,15 +465,25 @@ def report(split: str) -> None:
             meta = json.loads((SCORES / f"{k}.json").read_text("utf8"))
             flags = mismatch([r for r, m in zip(rows, mask, strict=True) if m], p3[k][mask]).mean()
             vs = "" if k == CURRENT else f"[{dlo:+.3f},{dhi:+.3f}]"
-            print(f"{k:16} {auc:6.3f} [{lo:.3f},{hi:.3f}] {vs:>15} {macro_f1(yy, (s > 0).astype(int)):6.3f} "
-                  f"{macro_f1(yy, (s > threshold).astype(int)):8.3f} {ece(yy, p_raw):6.3f} {ece(yy, mapped):10.3f} "
-                  f"{np.mean((p_raw - yy) ** 2):6.3f} {p_raw.mean():6.3f} {flags:6.2%} "
-                  f"{meta.get('speed_reviews_per_s', 0):7.0f} {meta.get('peak_allocated_mib', 0):8.0f}")
-            summary[group][k] = {"n": int(mask.sum()), "auc": auc, "auc_ci": [lo, hi], "diff_ci": [dlo, dhi],
-                                 "f1_at_0": macro_f1(yy, (s > 0).astype(int)),
-                                 "f1_tuned": macro_f1(yy, (s > threshold).astype(int)),
-                                 "ece": ece(yy, p_raw), "ece_mapped": ece(yy, mapped), "mean_p": float(p_raw.mean()),
-                                 "share_up": float(yy.mean()), "flags": float(flags)}
+            print(
+                f"{k:16} {auc:6.3f} [{lo:.3f},{hi:.3f}] {vs:>15} {macro_f1(yy, (s > 0).astype(int)):6.3f} "
+                f"{macro_f1(yy, (s > threshold).astype(int)):8.3f} {ece(yy, p_raw):6.3f} {ece(yy, mapped):10.3f} "
+                f"{np.mean((p_raw - yy) ** 2):6.3f} {p_raw.mean():6.3f} {flags:6.2%} "
+                f"{meta.get('speed_reviews_per_s', 0):7.0f} {meta.get('peak_allocated_mib', 0):8.0f}"
+            )
+            summary[group][k] = {
+                "n": int(mask.sum()),
+                "auc": auc,
+                "auc_ci": [lo, hi],
+                "diff_ci": [dlo, dhi],
+                "f1_at_0": macro_f1(yy, (s > 0).astype(int)),
+                "f1_tuned": macro_f1(yy, (s > threshold).astype(int)),
+                "ece": ece(yy, p_raw),
+                "ece_mapped": ece(yy, mapped),
+                "mean_p": float(p_raw.mean()),
+                "share_up": float(yy.mean()),
+                "flags": float(flags),
+            }
         print()
 
     # One line per model: AUC in each language group, and their plain average (the decision rule).
@@ -360,16 +493,20 @@ def report(split: str) -> None:
         print(f"  {'model':16}" + "".join(f"{g[:7]:>8}" for g in shown) + f"{'mean':>8}{'All':>8}")
         for k in keys:
             values = [summary[g][k][metric] for g in shown]
-            print(f"  {k:16}" + "".join(f"{v:8.3f}" for v in values) + f"{np.mean(values):8.3f}"
-                  f"{summary['All'][k][metric]:8.3f}")
+            print(
+                f"  {k:16}" + "".join(f"{v:8.3f}" for v in values) + f"{np.mean(values):8.3f}"
+                f"{summary['All'][k][metric]:8.3f}"
+            )
         print()
 
     # How each model sorts reviews into positive, neutral and negative, as the site shows them.
     print("Read as negative / neutral / positive (argmax), against thumbs down / up:")
     for k in keys:
         top = p3[k].argmax(axis=1)
-        print(f"  {k:16} {np.mean(top == 0):6.1%} {np.mean(top == 1):6.1%} {np.mean(top == 2):6.1%}"
-              f"   thumbs {1 - y.mean():.1%} / {y.mean():.1%}")
+        print(
+            f"  {k:16} {np.mean(top == 0):6.1%} {np.mean(top == 1):6.1%} {np.mean(top == 2):6.1%}"
+            f"   thumbs {1 - y.mean():.1%} / {y.mean():.1%}"
+        )
 
     # By length.
     units = np.array([r["units"] for r in rows])
@@ -388,8 +525,10 @@ def report(split: str) -> None:
     apps = sorted({r["app"] for r in rows})
     app_of = np.array([r["app"] for r in rows])
     share = np.array([y[app_of == a].mean() for a in apps])
-    print(f"\nPer game ({len(apps)} games): correlation of mean score with thumbs-up share, and mean gap after "
-          "the dev map")
+    print(
+        f"\nPer game ({len(apps)} games): correlation of mean score with thumbs-up share, and mean gap after "
+        "the dev map"
+    )
     for k in keys:
         mean_s = np.array([s_all[k][app_of == a].mean() for a in apps])
         mapped = maps[k](s_all[k])
@@ -397,8 +536,10 @@ def report(split: str) -> None:
         print(f"  {k:16} r={np.corrcoef(mean_s, share)[0, 1]:.3f}  gap {gap:.3f}")
     # The mismatch rule was set for the current model's score spread. For a new model, choose its cut-off on dev
     # so that it flags no more dev reviews than the current model does, then count flags here.
-    print("\nMismatch flags (8+ words, rating and text disagree). 'as now': trust/text.py's 0.8 / 0.85;"
-          " 'matched': cut-off chosen on dev to flag no more than the current model does there")
+    print(
+        "\nMismatch flags (8+ words, rating and text disagree). 'as now': trust/text.py's 0.8 / 0.85;"
+        " 'matched': cut-off chosen on dev to flag no more than the current model does there"
+    )
     target = mismatch(dev, scores_for(CURRENT, "dev", dev)).sum() if CURRENT in keys else None
     y_dev_rows = dev
     for k in keys:
@@ -412,8 +553,10 @@ def report(split: str) -> None:
                     break
         now = mismatch(rows, p3[k])
         matched = disagreement(rows, p3[k]) > cut
-        print(f"  {k:16} as now {now.sum():4} ({now.mean():.2%})   matched cut {cut:.4f}: {matched.sum():4} "
-              f"({matched.mean():.2%}), of them thumbs up {int((matched & (y == 1)).sum())}")
+        print(
+            f"  {k:16} as now {now.sum():4} ({now.mean():.2%})   matched cut {cut:.4f}: {matched.sum():4} "
+            f"({matched.mean():.2%}), of them thumbs up {int((matched & (y == 1)).sum())}"
+        )
     (HERE / f"report-{split}.json").write_text(json.dumps(summary, indent=1), encoding="utf8")
     if split == "test":
         other_report(keys)
@@ -427,16 +570,24 @@ def other_report(keys: list[str]) -> None:
         mask = np.array([r["source"] == source for r in other])
         rated = mask & np.array([r["label"] is not None for r in other])
         y = np.array([r["label"] if r["label"] is not None else -1 for r in other])
-        print(f"  {source}: {mask.sum()} texts" + (f", {rated.sum()} rated, {y[rated].mean():.0%} rated above half"
-                                                   if rated.any() else ", no ratings"))
+        print(
+            f"  {source}: {mask.sum()} texts"
+            + (
+                f", {rated.sum()} rated, {y[rated].mean():.0%} rated above half"
+                if rated.any()
+                else ", no ratings"
+            )
+        )
         for k in keys:
             saved = np.load(SCORES / f"{k}.npz")
             if "other" not in saved:
                 continue
             p3 = saved["other"]
             top = p3[mask].argmax(axis=1)
-            line = (f"    {k:16} {np.mean(top == 0):6.1%} {np.mean(top == 1):6.1%} {np.mean(top == 2):6.1%}"
-                    f"   mean score {np.mean(p3[mask, 2] - p3[mask, 0]):+.2f}")
+            line = (
+                f"    {k:16} {np.mean(top == 0):6.1%} {np.mean(top == 1):6.1%} {np.mean(top == 2):6.1%}"
+                f"   mean score {np.mean(p3[mask, 2] - p3[mask, 0]):+.2f}"
+            )
             if rated.sum() >= 20:
                 line += f"   AUC vs rating {auc_of(y[rated], p3[rated, 2] - p3[rated, 0]):.3f}"
             print(line)
@@ -449,8 +600,10 @@ def examples() -> None:
     p3 = {k: scores_for(k, "dev", dev) for k in keys}
     fired = mismatch(dev, p3[CURRENT])
     up = np.array([r["label"] == 1 for r in dev])
-    print(f"Current model: the mismatch rule fires on {fired.sum()} of {len(dev)} dev reviews "
-          f"({fired[up].sum()} thumbs up, {fired[~up].sum()} thumbs down)\n")
+    print(
+        f"Current model: the mismatch rule fires on {fired.sum()} of {len(dev)} dev reviews "
+        f"({fired[up].sum()} thumbs up, {fired[~up].sum()} thumbs down)\n"
+    )
     for k in keys:
         print(f"  {k:16} fires on {mismatch(dev, p3[k]).sum()}")
     english = [i for i in np.flatnonzero(fired & up) if dev[i]["group"] == "English"]
@@ -467,6 +620,8 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     if len(args) == 2 and args[0] == "score" and args[1] in MODELS and args[1] != "embed-lr":
         score(args[1])
+    elif args == ["speed"]:
+        speed()
     elif args == ["embed-lr"]:
         embed_lr()
     elif len(args) == 2 and args[0] == "report" and args[1] in ("dev", "test"):

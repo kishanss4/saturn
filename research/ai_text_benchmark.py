@@ -26,7 +26,6 @@ import time
 from html import unescape
 
 import numpy as np
-
 from saturn.config import ROOT
 
 CACHE = ROOT / "var" / "research"
@@ -34,13 +33,20 @@ HERE = CACHE / "ai_text"
 SCORES = HERE / "scores"
 MINE = ROOT / "research" / "data" / "ai_steam_reviews.jsonl"
 SETS = {"deepseek": "Flowerly/modern-fake-reviews", "glm": "Flowerly/modern-fake-reviews-glm"}
-SET_REVISIONS = {"deepseek": "bf57dfbbfa532f44ab26509e644329af00ff904a",
-                 "glm": "864f241038d4ad548d78ab63365b5cdced906a48"}
+SET_REVISIONS = {
+    "deepseek": "bf57dfbbfa532f44ab26509e644329af00ff904a",
+    "glm": "864f241038d4ad548d78ab63365b5cdced906a48",
+}
 # Split by game, so thresholds are chosen on one half and checked on the other.
 CALIBRATE = [620, 440, 105600, 413150, 292030, 271590, 252490, 381210]
 CHECK = [570, 730, 1091500, 1174180, 367520, 1145360, 227300, 322330]
 CHATGPT = 1669766400  # 2022-11-30 00:00 UTC
-PERIODS = [(1514764800, 1546300800), (1577836800, 1609459200), (1622505600, 1640995200), (1651363200, 1667260800)]
+PERIODS = [
+    (1514764800, 1546300800),
+    (1577836800, 1609459200),
+    (1622505600, 1640995200),
+    (1651363200, 1667260800),
+]
 PAGES = 12
 BUCKETS = [(50, 100), (100, 200), (200, 400), (400, 10**9)]
 MIN_WORDS = 50
@@ -49,16 +55,37 @@ TARGET = 0.005  # false alarms allowed on the calibration games
 
 # key: (hub id, pinned revision, licence on the card, head)
 DETECTORS = {
-    "fakespot": ("fakespot-ai/roberta-base-ai-text-detection-v1", "f9cdb14d1f8b105f597d80fa7b56f20c6ea0e9db",
-                 "Apache-2.0", "softmax:ai"),
-    "tropa-mini": ("wasitaigeneratedcom/tropa-mini-ai-text-detector", "10fecd0856ed65ddfe92b88416b0a1e1350d8fb8",
-                   "Apache-2.0 (from MIT desklib)", "meanpool:4"),
-    "desklib": ("desklib/ai-text-detector-v1.01", "5fdea974cd4287c61674951ec78803aa274e2fb7", "MIT", "meanpool:1"),
+    "fakespot": (
+        "fakespot-ai/roberta-base-ai-text-detection-v1",
+        "f9cdb14d1f8b105f597d80fa7b56f20c6ea0e9db",
+        "Apache-2.0",
+        "softmax:ai",
+    ),
+    "tropa-mini": (
+        "wasitaigeneratedcom/tropa-mini-ai-text-detector",
+        "10fecd0856ed65ddfe92b88416b0a1e1350d8fb8",
+        "Apache-2.0 (from MIT desklib)",
+        "meanpool:4",
+    ),
+    "desklib": (
+        "desklib/ai-text-detector-v1.01",
+        "5fdea974cd4287c61674951ec78803aa274e2fb7",
+        "MIT",
+        "meanpool:1",
+    ),
     "tmr": ("Oxidane/tmr-ai-text-detector", "0ceddea903015ef99cbaa040a4d8a216aed9c683", "MIT", "softmax:ai"),
-    "vanguard": ("ShantanuT01/vanguard-ai-text-detector", "823061be63b90f2b42f64ac1e1f82772e872533b", "MIT",
-                 "sigmoid"),
-    "tabularis-ai": ("tabularisai/ai-text-detection", "4bf4a146a66df346e5b54e4b5ebda3fee1a19a86", "MIT",
-                     "softmax:1"),
+    "vanguard": (
+        "ShantanuT01/vanguard-ai-text-detector",
+        "823061be63b90f2b42f64ac1e1f82772e872533b",
+        "MIT",
+        "sigmoid",
+    ),
+    "tabularis-ai": (
+        "tabularisai/ai-text-detection",
+        "4bf4a146a66df346e5b54e4b5ebda3fee1a19a86",
+        "MIT",
+        "softmax:1",
+    ),
 }
 WINDOW, MAX_WINDOWS = 256, 8  # as saturn.analysis.classifier
 
@@ -80,19 +107,31 @@ def steam_before_chatgpt(apps: list[int]) -> list[dict]:
                     cursor = "*"
                     for _ in range(PAGES):
                         request = {
-                            "appid": app, "filter": 1, "languages": ["english"], "num_per_page": 100,
-                            "purchase_type": 1, "filter_offtopic_activity": False,
-                            "date_range_start": start, "date_range_end": end - 1, "cursor": cursor,
+                            "appid": app,
+                            "filter": 1,
+                            "languages": ["english"],
+                            "num_per_page": 100,
+                            "purchase_type": 1,
+                            "filter_offtopic_activity": False,
+                            "date_range_start": start,
+                            "date_range_end": end - 1,
+                            "cursor": cursor,
                         }
                         body = fetcher.get(REVIEWS, {"input_json": json.dumps(request)}).json()
                         raw = {str(r["recommendationid"]): r for r in body["response"].get("reviews", [])}
                         for review in parse(body, "").reviews:
                             item = raw[review.external_id]
                             # An edit made later could contain generated text.
-                            if item["timestamp_updated"] < CHATGPT and start <= item["timestamp_created"] < end:
-                                found[review.external_id] = {"id": review.external_id, "app": app,
-                                                             "created": item["timestamp_created"],
-                                                             "text": review.body}
+                            if (
+                                item["timestamp_updated"] < CHATGPT
+                                and start <= item["timestamp_created"] < end
+                            ):
+                                found[review.external_id] = {
+                                    "id": review.external_id,
+                                    "app": app,
+                                    "created": item["timestamp_created"],
+                                    "text": review.body,
+                                }
                         cursor = body["response"].get("cursor")
                         if not cursor or not raw:
                             break
@@ -108,15 +147,24 @@ def public_set(name: str, limit: int = 3000) -> list[dict]:
     import pyarrow.parquet as pq
     from huggingface_hub import hf_hub_download
 
-    path = hf_hub_download(SETS[name], "data/test-00000-of-00001.parquet", repo_type="dataset",
-                           revision=SET_REVISIONS[name], cache_dir=CACHE)
+    path = hf_hub_download(
+        SETS[name],
+        "data/test-00000-of-00001.parquet",
+        repo_type="dataset",
+        revision=SET_REVISIONS[name],
+        cache_dir=CACHE,
+    )
     rows = pq.read_table(path).to_pylist()
     rows = [rows[i] for i in np.random.default_rng(0).permutation(len(rows))[:limit]]
     return [{"id": f"{name}-{i}", "text": r["text_"], "ai": r["label"] == "CG"} for i, r in enumerate(rows)]
 
 
 def mine() -> list[dict]:
-    return [json.loads(line) | {"ai": True} for line in MINE.read_text(encoding="utf8").splitlines() if line.strip()]
+    return [
+        json.loads(line) | {"ai": True}
+        for line in MINE.read_text(encoding="utf8").splitlines()
+        if line.strip()
+    ]
 
 
 def all_sets() -> dict[str, list[dict]]:
@@ -187,7 +235,9 @@ def load_detector(key: str):
         missing, unexpected = model.load_state_dict(state, strict=False)
         missing = [m for m in missing if "position_ids" not in m]
         if missing or unexpected:
-            raise RuntimeError(f"{key}: weights do not fit: missing {missing[:5]}, unexpected {unexpected[:5]}")
+            raise RuntimeError(
+                f"{key}: weights do not fit: missing {missing[:5]}, unexpected {unexpected[:5]}"
+            )
         model = model.to("cuda", torch.float16).eval()
 
         def forward(batch):
@@ -270,7 +320,10 @@ def score(key: str) -> None:
             result[f"{name}-clean"] = windowed(tokenizer, forward, [fakespot_clean(t) for t in texts])
         result[f"{name}_ids"] = np.array([r["id"] for r in rows])
         bad = np.isnan(result[name]).sum()
-        print(f"{name}: {len(texts)} texts in {timing[name][1]:.0f} s" + (f", {bad} NaN" if bad else ""), flush=True)
+        print(
+            f"{name}: {len(texts)} texts in {timing[name][1]:.0f} s" + (f", {bad} NaN" if bad else ""),
+            flush=True,
+        )
     if key == "fakespot":
         # The research windowing must match production's exactly.
         from saturn.trust import ai_text
@@ -284,10 +337,16 @@ def score(key: str) -> None:
         print(f"production ai_text.score vs this script on {len(pairs)} texts: largest difference {gap:.2e}")
     n = sum(t[0] for t in timing.values())
     seconds = sum(t[1] for t in timing.values())
-    meta = {"model": DETECTORS[key][0], "revision": DETECTORS[key][1], "weights_mib": round(weights),
-            "peak_allocated_mib": round(torch.cuda.max_memory_allocated() / 2**20),
-            "speed_texts_per_s": round(n / seconds, 1), "dtype": str(next(model.parameters()).dtype),
-            "gpu_before_load": before, "measured": time.strftime("%Y-%m-%d %H:%M")}
+    meta = {
+        "model": DETECTORS[key][0],
+        "revision": DETECTORS[key][1],
+        "weights_mib": round(weights),
+        "peak_allocated_mib": round(torch.cuda.max_memory_allocated() / 2**20),
+        "speed_texts_per_s": round(n / seconds, 1),
+        "dtype": str(next(model.parameters()).dtype),
+        "gpu_before_load": before,
+        "measured": time.strftime("%Y-%m-%d %H:%M"),
+    }
     SCORES.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(SCORES / f"{key}.npz", **result)
     (SCORES / f"{key}.json").write_text(json.dumps(meta, indent=1), encoding="utf8")
@@ -352,32 +411,55 @@ def report(stage: str) -> None:
         chosen = threshold_for(s["calibrate"], TARGET)
         print(f"\n=== {key}: {meta['speed_texts_per_s']} texts/s, peak {meta['peak_allocated_mib']} MiB")
         entry = {"meta": meta, "chosen": chosen, "rates": {}}
-        for label, threshold in (("production 0.99", PRODUCTION_THRESHOLD), (f"{TARGET:.1%} on calibration", chosen)):
+        for label, threshold in (
+            ("production 0.99", PRODUCTION_THRESHOLD),
+            (f"{TARGET:.1%} on calibration", chosen),
+        ):
             if threshold is None:
                 print(f"-- {label}: cannot be reached")
                 continue
             print(f"-- {label}: threshold {threshold:.6f}")
-            print(f"   {'words':9} {'human Steam flagged':>24} {'95% up to':>9}"
-                  + "".join(f" | {name + ' caught':>15} {'own human':>9}" for name in columns))
+            print(
+                f"   {'words':9} {'human Steam flagged':>24} {'95% up to':>9}"
+                + "".join(f" | {name + ' caught':>15} {'own human':>9}" for name in columns)
+            )
             for low, high in [*BUCKETS, (MIN_WORDS, 10**9)]:
                 inside = {n: used[n] & (words[n] >= low) & (words[n] < high) for n in sets}
                 h = s[human][inside[human]]
                 hits = int((h >= threshold).sum())
-                tag = "all 50+" if (low, high) == (MIN_WORDS, 10**9) else f"{low}-{high - 1}" if high < 10**9 else f"{low}+"
+                tag = (
+                    "all 50+"
+                    if (low, high) == (MIN_WORDS, 10**9)
+                    else f"{low}-{high - 1}"
+                    if high < 10**9
+                    else f"{low}+"
+                )
                 row = {"n": len(h), "hits": hits, "upper95": upper95(hits, len(h))}
-                line = f"   {tag:9} {hits:6} of {len(h):5} ({hits / max(len(h), 1):6.2%}) {row['upper95']:9.2%}"
+                line = (
+                    f"   {tag:9} {hits:6} of {len(h):5} ({hits / max(len(h), 1):6.2%}) {row['upper95']:9.2%}"
+                )
                 for name in columns:
-                    caught, own = (s[name][inside[name] & kind] >= threshold for kind in (ai[name], ~ai[name]))
+                    caught, own = (
+                        s[name][inside[name] & kind] >= threshold for kind in (ai[name], ~ai[name])
+                    )
                     row[name] = [int(caught.sum()), len(caught), int(own.sum()), len(own)]
-                    line += (f" | {caught.mean() if len(caught) else np.nan:8.1%} /{len(caught):4}  "
-                             f"{own.mean() if len(own) else np.nan:9.1%}")
+                    line += (
+                        f" | {caught.mean() if len(caught) else np.nan:8.1%} /{len(caught):4}  "
+                        f"{own.mean() if len(own) else np.nan:9.1%}"
+                    )
                 print(line)
                 entry["rates"][f"{label}|{tag}"] = row
         entry["auroc"] = {
-            name: auc_of(np.r_[np.zeros(len(s[human])), np.ones(int((used[name] & ai[name]).sum()))],
-                         np.r_[s[human], s[name][used[name] & ai[name]]]) for name in columns}
-        print("   AUROC, generated against human Steam: "
-              + ", ".join(f"{k} {v:.3f}" for k, v in entry["auroc"].items()))
+            name: auc_of(
+                np.r_[np.zeros(len(s[human])), np.ones(int((used[name] & ai[name]).sum()))],
+                np.r_[s[human], s[name][used[name] & ai[name]]],
+            )
+            for name in columns
+        }
+        print(
+            "   AUROC, generated against human Steam: "
+            + ", ".join(f"{k} {v:.3f}" for k, v in entry["auroc"].items())
+        )
         summary[key] = entry
     (HERE / f"report-{stage}.json").write_text(json.dumps(summary, indent=1), encoding="utf8")
 

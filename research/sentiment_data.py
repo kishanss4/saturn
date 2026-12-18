@@ -165,7 +165,9 @@ def fetch() -> None:
                 print(f"FAILED {app} {code}: {error}", flush=True)
                 continue
             if n % 25 == 0 or n == len(jobs):
-                print(f"{n}/{len(jobs)} app {app} {code}: {len(got['reviews'])} of {got['total']}", flush=True)
+                print(
+                    f"{n}/{len(jobs)} app {app} {code}: {len(got['reviews'])} of {got['total']}", flush=True
+                )
     print(f"Failed requests: {len(failed)}")
     for item in failed:
         print("  ", item)
@@ -219,8 +221,15 @@ def build() -> None:
     dev, seen = [], set()
     with open_session() as session:
         query = (
-            select(Subject.external_id, Subject.name, Review.external_id, Review.language, Review.body,
-                   Review.rating, Review.written_at)
+            select(
+                Subject.external_id,
+                Subject.name,
+                Review.external_id,
+                Review.language,
+                Review.body,
+                Review.rating,
+                Review.written_at,
+            )
             .join(Review)
             .where(Subject.source == "steam")
             .order_by(Review.id)
@@ -230,8 +239,18 @@ def build() -> None:
                 continue
             app = int(app)
             seen.add((app, review_id))
-            dev.append(row(app, DEV_GAMES.get(app, name), review_id, code or "", body, int(rating >= 0.5),
-                           int(written.timestamp()), "database"))
+            dev.append(
+                row(
+                    app,
+                    DEV_GAMES.get(app, name),
+                    review_id,
+                    code or "",
+                    body,
+                    int(rating >= 0.5),
+                    int(written.timestamp()),
+                    "database",
+                )
+            )
     for app, game in DEV_GAMES.items():
         for code in GROUP_OF:
             for window in DEV_WINDOWS:
@@ -241,7 +260,9 @@ def build() -> None:
                 for r in json.loads(path.read_text(encoding="utf8"))["reviews"]:
                     if r["text"].strip() and (app, r["id"]) not in seen:
                         seen.add((app, r["id"]))
-                        dev.append(row(app, game, r["id"], r["code"], r["text"], r["up"], r["created"], "api"))
+                        dev.append(
+                            row(app, game, r["id"], r["code"], r["text"], r["up"], r["created"], "api")
+                        )
 
     assert not {r["app"] for r in test} & {r["app"] for r in dev}, "a game is in both sets"
 
@@ -249,17 +270,39 @@ def build() -> None:
     other = []
     with open_session() as session:
         query = (
-            select(Subject.source, Subject.name, Review.id, Review.language, Review.title, Review.body, Review.rating)
+            select(
+                Subject.source,
+                Subject.name,
+                Review.id,
+                Review.language,
+                Review.title,
+                Review.body,
+                Review.rating,
+            )
             .join(Review)
             .where(Subject.source != "steam")
             .order_by(Review.id)
         )
         for source, name, review_id, code, title, body, rating in session.execute(query):
             if body.strip():
-                other.append({"id": f"db-{review_id}", "source": source, "subject": name, "code": code or "",
-                              "text": body, "rating": rating, "label": None if rating is None else int(rating > 0.5)})
-    (HERE / "other.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in other), "utf8")
-    print(f"other: {len(other)} reviews: " + ", ".join(f"{k} {v}" for k, v in Counter(r['source'] for r in other).items()))
+                other.append(
+                    {
+                        "id": f"db-{review_id}",
+                        "source": source,
+                        "subject": name,
+                        "code": code or "",
+                        "text": body,
+                        "rating": rating,
+                        "label": None if rating is None else int(rating > 0.5),
+                    }
+                )
+    (HERE / "other.jsonl").write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in other), "utf8"
+    )
+    print(
+        f"other: {len(other)} reviews: "
+        + ", ".join(f"{k} {v}" for k, v in Counter(r["source"] for r in other).items())
+    )
 
     for name, rows in (("dev", dev), ("test", test)):
         path = HERE / f"{name}.jsonl"
