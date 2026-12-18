@@ -81,7 +81,7 @@ EOF
 if [[ $fresh == yes ]]; then
   echo "== Copying the data from Neon"
   dump=$(sudo -u saturn mktemp)
-  { as_saturn pg_dump --format=custom --no-owner --no-acl --schema=public \
+  { as_saturn pg_dump --format=custom --no-owner --no-acl \
       --exclude-table-data='procrastinate_*' --file="$dump" "$neon_url" \
     && as_saturn pg_restore --clean --if-exists --no-owner --no-acl --single-transaction --dbname=saturn "$dump"; } \
     || { rm -f "$dump"; sudo -u postgres dropdb saturn; echo "The copy failed. Run setup again."; exit 1; }

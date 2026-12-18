@@ -84,3 +84,69 @@ DATABASE_URL=<ONLINE_DATABASE_URL as postgresql+psycopg://…> ../.venv/Scripts/
 ```
 
 Do the same for Neon's `preview` branch, before merging code that needs the new schema.
+
+## Moving the backend to an Oracle server
+
+Not live yet. `deploy/oracle/` puts the API, the worker, the models and PostgreSQL on one Oracle Always
+Free server, so the public site no longer needs the owner's PC. Vercel keeps serving the website and
+forwards `/api` to the server. Neon becomes the nightly copy.
+
+`.github/workflows/server.yml` runs the whole setup on a fresh ARM Ubuntu 24.04 machine whenever those
+files change. It does not cover Oracle's own network, a public certificate, or an analysis with the models.
+
+### 1. Create the server (in Oracle's console)
+
+- Image Ubuntu 24.04, shape VM.Standard.A1.Flex, 2 OCPU and 12 GB, with a public IPv4 address.
+- SSH key: the public half only, `saturn_oracle.pub`.
+- In the subnet's security list, allow TCP 80 and 443 from `0.0.0.0/0`.
+
+### 2. Set it up
+
+Stop `python dev.py online` first, and let running analyses finish: setup copies the data from Neon once.
+
+Create `saturn.env` with three lines. The keys must match Vercel's, or reviewer pages change address.
+
+```
+AUTHOR_HASH_KEY=<from the local .env>
+OWNER_KEY=<PUBLIC_OWNER_KEY from the local .env>
+NEON_URL=<ONLINE_DATABASE_URL from the local .env, starting postgresql://>
+```
+
+```
+scp -i ~/.ssh/saturn_oracle -r deploy/oracle saturn.env ubuntu@<ip>:
+ssh -i ~/.ssh/saturn_oracle ubuntu@<ip> 'sudo bash oracle/setup.sh saturn.env && rm saturn.env'
+```
+
+It ends with `Ready: https://<ip>.sslip.io`. That name needs no domain; add `SITE_HOST=<name>` to
+`saturn.env` to use another. Setup can be run again at any time and keeps the server's data.
+Delete the local `saturn.env` too.
+
+### 3. Send the site's traffic there
+
+Add this as the first entry of `rewrites` in `vercel.json`, and release it:
+
+```json
+{
+  "source": "/api/:path*",
+  "has": [{ "type": "host", "value": "saturn-indol-one.vercel.app" }],
+  "destination": "https://<ip>.sslip.io/api/:path*"
+}
+```
+
+Only production is forwarded. Previews keep using the Vercel function and Neon's `preview` branch.
+
+**From then on, do not run `python dev.py publish` or `online`.** Both work on Neon, which the server
+overwrites every night.
+
+### Running it
+
+| What | How |
+|---|---|
+| Releases | The server checks `main` every five minutes. It waits for running analyses, and goes back to the previous version if the new one does not start. Migrations are not undone. |
+| Backups | 21:30 UTC: a dump in `/var/lib/saturn/backups` (kept a week), then Neon |
+| Logs | `journalctl -u saturn-api -u saturn-worker -f` |
+| Back up now | `sudo systemctl start saturn-backup` |
+| Change these scripts or services | Copy `deploy/oracle` over and run setup again; releases do not update them |
+
+**If the server is lost:** remove the rewrite and release. The site then runs on Vercel and Neon again, with
+the data of the last backup, and `python dev.py online` takes the jobs.

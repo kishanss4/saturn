@@ -4,7 +4,7 @@ set -euo pipefail
 
 folder=/var/lib/saturn/backups
 dump="$folder/saturn-$(date +%F).dump"
-pg_dump --format=custom --no-owner --no-acl --schema=public \
+pg_dump --format=custom --no-owner --no-acl \
   --exclude-table-data='procrastinate_*' --file="$dump.part" saturn
 mv "$dump.part" "$dump"
 find "$folder" -name 'saturn-*.dump' -mtime +7 -delete
